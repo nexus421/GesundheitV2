@@ -1,98 +1,76 @@
 # Gesundheit! Die offizielle Nieserverwaltung
 
-Web-App zum amtlichen Erfassen von Niesern nach dem Regelwerk Gesundheit 2.0.
-Spezifikation und Regelwerk: [`gesundheit-uebergabe/SPEC.md`](gesundheit-uebergabe/SPEC.md), [`gesundheit-uebergabe/REGELWERK.md`](gesundheit-uebergabe/REGELWERK.md).
+[![Build](https://github.com/nexus421/GesundheitV2/actions/workflows/build.yml/badge.svg)](https://github.com/nexus421/GesundheitV2/actions/workflows/build.yml)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
+![JDK](https://img.shields.io/badge/JDK-25-ED8B00?logo=openjdk&logoColor=white)
+![Ktor](https://img.shields.io/badge/Ktor-3.6-087CFA?logo=ktor&logoColor=white)
+![License](https://img.shields.io/badge/Lizenz-MIT-blue)
 
-Stand: **Ausbaustufe 1** (minimal spielbar). Akten, Amtsblatt und Ruhmeshalle sind als „noch nicht besetzte Referate“ sichtbar.
+Eine augenzwinkernde Behörde für das Büro: Kollegen zählen, wer am meisten niest. Melden mit einem Tap, Zeugen
+bestätigen, um Mitternacht wird der „Nieser des Tages“ gekürt. Alles klingt hochoffiziell (Aktenzeichen, Stempel,
+Paragraphen), der Inhalt ist albern, das [Regelwerk](gesundheit-uebergabe/REGELWERK.md) wird trotzdem ernst genommen.
+Ein einziges Kotlin-JAR, eine SQLite-Datei, nichts vorab zu konfigurieren.
 
-## Voraussetzungen
+| Heute                                     | Zeuge bestätigt                         | Verbucht                              |
+|-------------------------------------------|-----------------------------------------|---------------------------------------|
+| ![Heute](docs/images/heute.jpg)           | ![Zeugen-Dialog](docs/images/zeuge.jpg) | ![Verbucht](docs/images/verbucht.jpg) |
+| **Dienstausweis**                         | **Regelwerk**                           |                                       |
+| ![Dienstausweis](docs/images/ausweis.jpg) | ![Regelwerk](docs/images/regelwerk.jpg) |                                       |
 
-- Linux, **Amazon Corretto 25** (offizielle Quelle: https://corretto.aws bzw. https://github.com/corretto/corretto-25).
-- Sonst nichts. Gradle kommt über den Wrapper (mit Prüfsumme).
+## Funktionen
 
-## Bauen und testen
+- Ein Tap pro Nieser, lange drücken für den Doppelnieser (ein Joker pro Tag), zehn Sekunden zum Rückgängigmachen
+- Zeugen nach Arbeitsort: selbes Büro sofort, Nachbarbüro oder Video mit einer Aussage, eigene Nieser wartet auf ein
+  „Gesundheit!“ der anderen
+- Standorte und Büros, Home-Office, Arbeitsort mit einem Tap umschalten
+- Punkte nach §6: Freitag, der 13. dreifach, Geburtstag doppelt, Taschentuch-Status halbiert
+- Tagesabschluss nach Mitternacht mit Krone für den „Nieser des Tages“
+- Pflicht-Vereidigung beim ersten Login: Antrag, Regelwerk als Karten, Kontrollfrage, Unterschrift, Schwur-Knopf
+- Dienstausweis mit Ausweisnummer und Dienstsiegel, Nasen-Avatare oder eigenes Foto
+- Live-Aktualisierung bei allen offenen Geräten (Server-Sent Events), installierbar als App
+- Verwaltung für die Amtsleitung: Accounts, Standorte, Büros, Gruppe, ohne Sonderrechte beim Spielen
+- Grundschutz: Argon2id, Login-Bremse, CSRF- und Origin-Prüfung, strenge Content Security Policy
 
-```bash
-./gradlew build
-```
+## Stand
 
-Ergebnis: `build/libs/nieserverwaltung.jar` (ein einziges JAR). Alle Abhängigkeiten kommen nur aus Maven Central bzw. dem Gradle Plugin Portal und werden gegen `gradle/verification-metadata.xml` (SHA-256) geprüft.
+Ausbaustufe 1 (minimal spielbar) ist fertig. Akten mit Einsprüchen, Amtsblatt und Ruhmeshalle folgen in den Stufen 2
+und 3 der [Spezifikation](gesundheit-uebergabe/SPEC.md) und sind bis dahin als „nicht besetzte Referate“ sichtbar.
 
-Nach einem Versions-Update die Prüfsummen neu schreiben und den Diff ansehen:
+## Schnellstart
 
-```bash
-./gradlew --write-verification-metadata sha256 build
-```
-
-## Starten
-
-```bash
-java -jar build/libs/nieserverwaltung.jar
-```
-
-Optionale Argumente (sonst keine Konfiguration):
-
-| Argument | Standard | Bedeutung |
-| --- | --- | --- |
-| `--port <zahl>` | `8080` | Port |
-| `--host <adresse>` | `0.0.0.0` | Bind-Adresse; hinter einem Reverse-Proxy `127.0.0.1` |
-| `--data-dir <pfad>` | `./data` | Datenverzeichnis (SQLite-Datei und Avatare), wird angelegt |
-
-Beim ersten Start steht das Initialpasswort für `admin` **einmalig** im Log:
-
-```
-=== NIESERVERWALTUNG: Initialpasswort für 'admin': … (bitte sofort ändern) ===
-```
-
-Danach: anmelden, Passwort ändern, Einrichtung (Gruppe, Zeitzone, Standort, Büro), Vereidigung, dann in der Verwaltung (Dienstausweis → Verwaltung) die Accounts der anderen anlegen.
-
-## Betrieb als systemd-Dienst
-
-```ini
-# /etc/systemd/system/nieserverwaltung.service
-[Unit]
-Description=Offizielle Nieserverwaltung
-After=network.target
-
-[Service]
-User=niesen
-Group=niesen
-WorkingDirectory=/opt/nieserverwaltung
-ExecStart=/usr/lib/jvm/java-25-amazon-corretto/bin/java -jar /opt/nieserverwaltung/nieserverwaltung.jar --host 127.0.0.1 --port 8080 --data-dir /var/lib/nieserverwaltung
-Restart=on-failure
-NoNewPrivileges=true
-ProtectSystem=strict
-ReadWritePaths=/var/lib/nieserverwaltung
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-```
+Braucht Java 25 ([Amazon Corretto](https://corretto.aws)). `nieserverwaltung.jar` aus dem
+[neuesten Release](https://github.com/nexus421/GesundheitV2/releases) nehmen oder mit `./gradlew build` selbst bauen.
 
 ```bash
-sudo useradd --system --home /var/lib/nieserverwaltung niesen
-sudo install -d -o niesen -g niesen -m 700 /var/lib/nieserverwaltung
-sudo systemctl enable --now nieserverwaltung
-journalctl -u nieserverwaltung   # dort steht beim ersten Start das Initialpasswort
+java -jar nieserverwaltung.jar
 ```
 
-HTTPS übernimmt ein vorgeschalteter Reverse-Proxy (z. B. Caddy oder nginx). Er muss `X-Forwarded-Proto` und `X-Forwarded-Host` setzen; dann bekommt das Session-Cookie automatisch das `Secure`-Flag. Für Live-Updates (Server-Sent Events auf `/ereignisse`) im Proxy das Puffern abschalten (nginx: `proxy_buffering off;`).
+Beim ersten Start steht das Initialpasswort für `admin` einmalig im Log. Dann `http://localhost:8080` öffnen,
+anmelden, Passwort ändern, die Behörde einrichten und sich vereidigen. Die Accounts der anderen legt die Amtsleitung
+unter Dienstausweis, Verwaltung an.
 
-## Backup
+Port, Bind-Adresse und Datenverzeichnis sind optional (`--port`, `--host`, `--data-dir`). Als Dienst mit systemd
+und hinter einem Reverse-Proxy siehe [Betrieb](docs/betrieb.md).
 
-Das Datenverzeichnis sichern. Die Datenbank im laufenden Betrieb konsistent kopieren:
+## Dokumentation
 
-```bash
-sqlite3 /var/lib/nieserverwaltung/nieserverwaltung.db ".backup '/backup/niesen-$(date +%F).db'"
-```
+- [Bedienung](docs/bedienung.md): Melden, Zeugen, Punkte, Vereidigung, Verwaltung
+- [Betrieb](docs/betrieb.md): Start-Argumente, systemd, Reverse-Proxy, Backup, Update
+- [Sicherheit](docs/sicherheit.md): was die App schützt und was der Betreiber tun sollte
+- [Entwicklung](docs/entwicklung.md): Bauen, Tests, Release, Abhängigkeiten, Projektaufbau, Endpunkte
+- [Lizenzen](docs/lizenzen.md): eingebundene Fremdkomponenten
+- [Regelwerk 2.0](gesundheit-uebergabe/REGELWERK.md) und [Spezifikation](gesundheit-uebergabe/SPEC.md)
 
-Dazu den Ordner `avatare/`. Datenverzeichnis und Datenbank sind nur für den Dienst-Benutzer lesbar (`700`/`600`) zu halten.
+## Warum
 
-## Entwicklung
+Es gab schon eine Android-App für das Spiel, ihr Code ist verloren. Diese Web-Version ersetzt sie: auf jedem Handy
+und Rechner, ohne Installation, mit einer Liste für alle (§6.3). Sie folgt KISS: ein Tap pro Nieser, Vertrauen vor
+Kontrolle (§1), das Regelwerk ist Daten.
 
-- Code: `src/main/kotlin/nieserverwaltung` (`domain` = reine Spiellogik, `service` = Datenbank-Logik, `web` = Ktor-Routen und HTML).
-- Schema: `src/main/resources/db/migration`, neue Dateien `V002__….sql` usw. in `Migrator.FILES` hinten anhängen; eingespielte Dateien nie ändern.
-- Fremddateien (htmx, Comic Neue): `src/main/resources/static/vendor/VENDOR.md`.
-- Lokal starten: `java -jar build/libs/nieserverwaltung.jar --port 8085 --data-dir dev-data`.
+Die Nieserverwaltung ist mit KI geschrieben. Code, Tests und Dokumentation sind mit Claude von Anthropic entstanden,
+von mir angeleitet, getestet und geprüft.
 
-Der Quellcode darf jederzeit von jedem Mitspieler eingesehen werden (§11.1.1).
+## Lizenz
+
+[MIT](LICENSE), Copyright (c) 2026 Marvin Kickner. Eingebundene Fremdkomponenten (htmx, Comic Neue und die
+Bibliotheken im JAR) behalten ihre eigenen Lizenzen, siehe [Lizenzen](docs/lizenzen.md).

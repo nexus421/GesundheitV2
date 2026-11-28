@@ -204,7 +204,14 @@
     const canvas = $('#unterschrift-feld');
     const ctx = canvas.getContext('2d');
     let drawing = false;
-    let inked = 0;
+
+    // Wie viele Pixel tatsächlich Tinte tragen (robuster als Bewegungen zu zählen).
+    function inkPixels() {
+      const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 16) if (d[i] > 0) n++;
+      return n;
+    }
     function sizeCanvas() {
       ctx.lineWidth = 3;
       ctx.lineCap = 'round';
@@ -227,13 +234,11 @@
       const [x, y] = pos(e);
       ctx.lineTo(x, y);
       ctx.stroke();
-      inked++;
     });
     ['pointerup', 'pointercancel'].forEach((t) => canvas.addEventListener(t, () => { drawing = false; }));
     form.addEventListener('click', (e) => {
       if (!e.target.closest('[data-unterschrift-leeren]')) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      inked = 0;
     });
 
     // Schwur-Knopf: 3 Sekunden halten
@@ -259,7 +264,10 @@
     }
     oath.addEventListener('pointerdown', (e) => {
       if (oath.disabled) return;
-      if (inked < 5) { msg.textContent = 'Bitte zuerst unterschreiben.'; return; }
+      if (inkPixels() < 30) {
+        msg.textContent = 'Bitte zuerst unterschreiben.';
+        return;
+      }
       oath.setPointerCapture(e.pointerId);
       done = false;
       msg.textContent = '';
@@ -268,6 +276,11 @@
     });
     const release = () => {
       if (!start || done) return;
+      // Zeit zählt, nicht die Animation (die pausiert z. B. in Hintergrund-Tabs).
+      if (Date.now() - start >= HOLD_MS) {
+        finish();
+        return;
+      }
       cancelAnimationFrame(raf);
       start = 0;
       oath.style.setProperty('--fortschritt', '0');

@@ -1,0 +1,34 @@
+Offizielle Nieserverwaltung: Hinweise zu Fremdkomponenten
+==========================================================
+
+Die Nieserverwaltung selbst steht unter der MIT-Lizenz (Datei LICENSE im Repository
+https://github.com/nexus421/GesundheitV2). Dieses JAR enthält außerdem die folgenden
+Fremdkomponenten unter ihren eigenen Lizenzen. Die Lizenztexte liegen in diesem Ordner.
+
+Komponente                                  Lizenz                        Text
+------------------------------------------  ----------------------------  ---------------------
+Kotlin Standardbibliothek, kotlin-reflect   Apache-2.0                    Apache-2.0.txt
+kotlinx.coroutines, kotlinx.html,           Apache-2.0                    Apache-2.0.txt
+kotlinx-io, kotlinx-serialization-core,
+kotlinx-datetime (JetBrains)
+Ktor (JetBrains)                            Apache-2.0                    Apache-2.0.txt
+Exposed (JetBrains)                         Apache-2.0                    Apache-2.0.txt
+JetBrains Java Annotations                  Apache-2.0                    Apache-2.0.txt
+sqlite-jdbc (Xerial)                        Apache-2.0                    Apache-2.0.txt
+  enthält SQLite                            Public Domain                 -
+Typesafe Config                             Apache-2.0                    Apache-2.0.txt
+Jansi (FuseSource)                          Apache-2.0                    Apache-2.0.txt
+Bouncy Castle (bcprov)                      MIT (Bouncy-Castle-Lizenz)    BouncyCastle-MIT.md
+SLF4J API (QOS.ch)                          MIT                           SLF4J-MIT.txt
+Logback classic und core (QOS.ch)           EPL-1.0 oder LGPL-2.1,        EPL-1.0.html
+                                            hier genutzt unter EPL-1.0
+htmx 2.0.11                                 0BSD                          htmx-0BSD.txt
+Comic Neue 2.51 (Schrift)                   SIL Open Font License 1.1     ComicNeue-OFL-1.1.txt
+
+Logback wird unverändert weitergegeben. Der Quellcode ist erhältlich unter
+https://github.com/qos-ch/logback (Version 1.6.8). Gewährleistung und Haftung der
+Mitwirkenden an Logback sind nach der EPL-1.0 ausgeschlossen. Etwaige Zusagen in diesem
+Programm stammen allein vom Herausgeber der Nieserverwaltung.
+
+Alle übrigen Komponenten werden ebenfalls unverändert weitergegeben. Ihre Quellen liegen
+auf Maven Central und in den Repositories der jeweiligen Projekte.

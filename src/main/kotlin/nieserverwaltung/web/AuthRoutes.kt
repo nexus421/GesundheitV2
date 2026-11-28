@@ -1,30 +1,9 @@
 package nieserverwaltung.web
 
-import io.ktor.server.plugins.origin
-import io.ktor.server.request.receiveParameters
-import io.ktor.server.routing.Route
-import io.ktor.server.routing.RoutingContext
-import io.ktor.server.routing.get
-import io.ktor.server.routing.post
-import kotlinx.html.ButtonType
-import kotlinx.html.FlowContent
-import kotlinx.html.FormMethod
-import kotlinx.html.InputType
-import kotlinx.html.a
-import kotlinx.html.button
-import kotlinx.html.dataList
-import kotlinx.html.div
-import kotlinx.html.form
-import kotlinx.html.h1
-import kotlinx.html.h2
-import kotlinx.html.id
-import kotlinx.html.img
-import kotlinx.html.input
-import kotlinx.html.label
-import kotlinx.html.option
-import kotlinx.html.p
-import kotlinx.html.section
-import kotlinx.html.small
+import io.ktor.server.plugins.*
+import io.ktor.server.request.*
+import io.ktor.server.routing.*
+import kotlinx.html.*
 import nieserverwaltung.App
 import nieserverwaltung.UserError
 import nieserverwaltung.service.LoginResult
@@ -52,7 +31,7 @@ fun Route.authRoutes(app: App) {
     get("/anmelden") {
         val s = call.session(app)
         if (s != null) return@get call.go(stageOf(app, s.user).path)
-        call.html { loginPage(app, null) }
+        call.html { loginPage(app, null, "") }
     }
 
     post("/anmelden") {
@@ -65,8 +44,15 @@ fun Route.authRoutes(app: App) {
                 val s = app.accounts.session(r.token)!!
                 call.go(stageOf(app, s.user).path)
             }
-            LoginResult.Blocked -> call.html { loginPage(app, "Zu viele Fehlversuche. Bitte warten Sie 15 Minuten.") }
-            LoginResult.Wrong -> call.html { loginPage(app, "Benutzername oder Passwort stimmt nicht.") }
+            LoginResult.Blocked -> call.html {
+                loginPage(
+                    app,
+                    "Zu viele Fehlversuche. Bitte warten Sie 15 Minuten.",
+                    user
+                )
+            }
+
+            LoginResult.Wrong -> call.html { loginPage(app, "Benutzername oder Passwort stimmt nicht.", user) }
         }
     }
 
@@ -98,14 +84,19 @@ fun Route.authRoutes(app: App) {
     }
 }
 
-private fun kotlinx.html.HTML.loginPage(app: App, error: String?) = page(app, "Anmelden", null) {
+private fun kotlinx.html.HTML.loginPage(app: App, error: String?, username: String) = page(app, "Anmelden", null) {
     section("karte schmal") {
         signHeader("Anmeldung")
-        p("unterzeile") { +"Offizielle Nieserverwaltung · ${app.group().name}" }
+        val group = app.group()
+        p("unterzeile") { +(if (group.setupDone) "Offizielle Nieserverwaltung · ${group.name}" else "Offizielle Nieserverwaltung") }
         if (error != null) div("hinweis fehler") { +error }
         form(action = "/anmelden", method = FormMethod.post) {
-            field("Benutzername", "benutzername") { attributes["autocomplete"] = "username"; required = true; autoFocus = true }
-            field("Passwort", "passwort", InputType.password) { attributes["autocomplete"] = "current-password"; required = true }
+            field("Benutzername", "benutzername", value = username.take(60)) {
+                attributes["autocomplete"] = "username"; required = true; autoFocus = username.isEmpty()
+            }
+            field("Passwort", "passwort", InputType.password) {
+                attributes["autocomplete"] = "current-password"; required = true; autoFocus = username.isNotEmpty()
+            }
             button(type = ButtonType.submit, classes = "knopf haupt") { +"Dienst antreten" }
         }
     }

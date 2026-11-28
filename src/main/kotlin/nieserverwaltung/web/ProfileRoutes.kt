@@ -1,34 +1,11 @@
 package nieserverwaltung.web
 
-import io.ktor.http.content.PartData
-import io.ktor.http.content.forEachPart
-import io.ktor.server.request.receiveMultipart
-import io.ktor.server.response.respondText
-import io.ktor.server.routing.Route
-import io.ktor.server.routing.get
-import io.ktor.server.routing.post
-import io.ktor.utils.io.readBuffer
-import kotlinx.html.ButtonType
-import kotlinx.html.FormEncType
-import kotlinx.html.FormMethod
-import kotlinx.html.InputType
-import kotlinx.html.a
-import kotlinx.html.button
-import kotlinx.html.div
-import kotlinx.html.form
-import kotlinx.html.h1
-import kotlinx.html.h2
-import kotlinx.html.img
-import kotlinx.html.input
-import kotlinx.html.label
-import kotlinx.html.p
-import kotlinx.html.section
-import kotlinx.html.table
-import kotlinx.html.tbody
-import kotlinx.html.td
-import kotlinx.html.th
-import kotlinx.html.thead
-import kotlinx.html.tr
+import io.ktor.http.content.*
+import io.ktor.server.request.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import io.ktor.utils.io.*
+import kotlinx.html.*
 import kotlinx.io.readByteArray
 import nieserverwaltung.App
 import nieserverwaltung.UserError
@@ -143,6 +120,7 @@ fun Route.profileRoutes(app: App) {
                     }
                     if (u.isAdmin) a("/verwaltung", classes = "knopf haupt") { +"Zur Verwaltung (Amtsleitung)" }
                 }
+                p("fuss") { +"Offizielle Nieserverwaltung ${nieserverwaltung.BuildConfig.VERSION} · Quellcode für alle Mitspieler einsehbar (§11.1.1)" }
             }
         }
     }

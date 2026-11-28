@@ -1,25 +1,18 @@
 package nieserverwaltung.web
 
-import io.ktor.http.CacheControl
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.server.http.content.staticResources
-import io.ktor.server.response.header
-import io.ktor.server.response.respond
-import io.ktor.server.response.respondBytes
-import io.ktor.server.response.respondText
-import io.ktor.server.routing.Route
-import io.ktor.server.routing.get
-import io.ktor.sse.ServerSentEvent
-import io.ktor.server.sse.sse
+import io.ktor.http.*
+import io.ktor.server.http.content.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import io.ktor.server.sse.*
+import io.ktor.sse.*
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nieserverwaltung.App
 import nieserverwaltung.service.Images
 import java.nio.file.Files
-import java.util.Base64
+import java.util.*
 
 /** CSP für SVG-Bilder: eingebettete Styles und Schrift erlaubt, sonst nichts. */
 private const val CSP_SVG = "default-src 'none'; style-src 'unsafe-inline'; font-src data:"
@@ -65,6 +58,12 @@ fun Route.staticRoutes(app: App) {
     }
 
     get("/") { call.go("/heute") }
+
+    // Lebenszeichen für Monitoring und Reverse-Proxy, ohne Anmeldung.
+    get("/healthz") {
+        call.response.header(HttpHeaders.CacheControl, "no-store")
+        call.respondText("ok")
+    }
 
     get("/nase/{n}.svg") {
         val n = call.parameters["n"]?.toIntOrNull()?.takeIf { it in 1..Images.NOSES } ?: return@get call.respond(HttpStatusCode.NotFound)

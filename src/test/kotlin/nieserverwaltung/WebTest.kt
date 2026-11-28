@@ -48,6 +48,14 @@ class WebTest {
         assertEquals("DENY", r.headers["X-Frame-Options"])
     }
 
+    @Test
+    fun `healthz ohne Anmeldung`() = testApplication {
+        setup()
+        val r = createClient { }.get("/healthz")
+        assertEquals(HttpStatusCode.OK, r.status)
+        assertEquals("ok", r.bodyAsText())
+    }
+
     @Test fun `ohne Anmeldung zur Anmeldung`() = testApplication {
         setup()
         val r = createClient { followRedirects = false }.get("/heute")

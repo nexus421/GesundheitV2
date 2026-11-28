@@ -471,13 +471,18 @@ java -jar nieserverwaltung.jar [--port 8080] [--host 0.0.0.0] [--data-dir ./data
 
 Ziel ist solider Grundschutz ohne Übertreibung:
 
-- **Login-Bremse:** Nach 5 Fehlversuchen für denselben Benutzernamen oder dieselbe IP innerhalb von 15 Minuten wird diese(r) für 15 Minuten gesperrt (Zähler im Speicher, Neustart setzt zurück). Dieselbe Fehlermeldung für unbekannten Namen und falsches Passwort. Argon2id-Berechnung auch bei unbekanntem Namen (gegen Zeitmessung).
+- **Login-Bremse:** Nach 5 Fehlversuchen für denselben Benutzernamen innerhalb von 15 Minuten wird dieser für 15 Minuten
+  gesperrt; je IP gilt eine Grenze von 30 Fehlversuchen, damit eine Person nicht das ganze Büro hinter einer gemeinsamen
+  IP aussperrt (Zähler im Speicher, Neustart setzt zurück). Dieselbe Fehlermeldung für unbekannten Namen und falsches
+  Passwort. Argon2id-Berechnung auch bei unbekanntem Namen (gegen Zeitmessung).
 - **Sessions:** Token mit 256 Bit aus `SecureRandom`, in der Datenbank nur als SHA-256-Hash. Neues Token bei jedem Login. Passwortwechsel, Passwort-Reset durch Admin, Sperren und Löschen beenden alle Sessions der Person (beim eigenen Passwortwechsel alle außer der aktuellen). „Überall abmelden“ im Dienstausweis.
 - **Cookies:** `HttpOnly`, `SameSite=Lax`, `Secure` sobald die Anfrage per HTTPS kam (über `X-Forwarded-Proto` des Reverse-Proxys, Ktor-Plugin `XForwardedHeaders`).
 - **CSRF:** Alles, was etwas ändert, ist `POST` (nie `GET`). Jede solche Anfrage braucht das Session-CSRF-Token (verstecktes Feld bzw. htmx-Header `X-CSRF-Token` über `hx-headers` am `<body>`) und einen passenden `Origin`-Header. Sonst 403.
 - **Rechte serverseitig:** Jede Aktion prüft auf dem Server Rolle, Status, Vereidigung, Ausschluss, Stimmberechtigung, Fristen und „nur die meldende Person darf rückgängig machen“. IDs aus dem Client werden nie ungeprüft übernommen.
 - **Ausgabe:** kotlinx.html escaped alle Texte. Nutzertexte (Namen, Begründungen, Ehrenregeln) werden nur als Text ausgegeben; Ehrenregel-Text höchstens mit einfachen Absätzen, kein HTML. SVG-Platzhalter werden XML-escaped.
 - **HTTP-Header:** `Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self' data:; frame-ancestors 'none'; form-action 'self'`, dazu `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`. Daher kein Inline-JavaScript und keine Inline-Styles (`htmx.config.includeIndicatorStyles = false`).
+- **Caching:** Eigene CSS/JS-Dateien werden mit einer Inhalts-Prüfsumme verlinkt (`app.js?v=…`), damit Browser nach
+  einem Update sofort die neue Fassung laden.
 - **Uploads:** Avatar nur JPEG/PNG (an den ersten Bytes erkannt, nicht an der Endung), max. 5 MB, Bildmaße vor dem Dekodieren prüfen (max. 4000x4000 px), dann neu kodieren auf 256x256 JPEG. Dabei fallen Metadaten (EXIF, GPS) weg. Unterschrift: PNG, max. 300 KB, max. 1200x600 px, ebenfalls neu kodiert. Größenlimit für Anfragen insgesamt 6 MB.
 - **Eingaben:** Längen begrenzen (Benutzername 3–30, Anzeigename 2–30, Begründung 280, Ehrenregel-Titel 80, Text 2000 Zeichen).
 - **SSE:** nur für eingeloggte, vereidigte Nutzer; sendet nur, was diese Person auch auf den Seiten sehen darf.

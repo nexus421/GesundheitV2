@@ -1,44 +1,16 @@
 package nieserverwaltung.web
 
-import io.ktor.htmx.html.hx
-import io.ktor.server.response.header
-import io.ktor.server.routing.Route
-import io.ktor.server.routing.RoutingContext
-import io.ktor.server.routing.get
-import io.ktor.server.routing.post
-import kotlinx.html.ButtonType
-import kotlinx.html.FlowContent
-import kotlinx.html.button
-import kotlinx.html.details
-import kotlinx.html.div
-import kotlinx.html.h1
-import kotlinx.html.h2
-import kotlinx.html.id
-import kotlinx.html.img
-import kotlinx.html.li
-import kotlinx.html.p
-import kotlinx.html.section
-import kotlinx.html.span
-import kotlinx.html.strong
-import kotlinx.html.summary
-import kotlinx.html.table
-import kotlinx.html.tbody
-import kotlinx.html.td
-import kotlinx.html.th
-import kotlinx.html.thead
-import kotlinx.html.tr
-import kotlinx.html.ul
+import io.ktor.htmx.html.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import kotlinx.html.*
 import nieserverwaltung.App
 import nieserverwaltung.UserError
 import nieserverwaltung.domain.SneezeStatus
 import nieserverwaltung.domain.WitnessKind
-import nieserverwaltung.service.ConfirmOutcome
-import nieserverwaltung.service.ReportOutcome
-import nieserverwaltung.service.SessionInfo
-import nieserverwaltung.service.Tile
-import nieserverwaltung.service.TodayView
+import nieserverwaltung.service.*
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.util.*
 
 private val DAY_DE = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMAN)
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
@@ -300,7 +272,13 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
                             td { +TIME.format(e.time.atZone(zone)) }
                             td { +e.sneezer; if (e.weight == 2) +" (2×)" }
                             td { +e.reporter }
-                            td { +(e.witness ?: "–"); e.witnessKind?.let { if (it != WitnessKind.SAME_OFFICE) { +" · "; +it.text } } }
+                            td {
+                                +(e.witness ?: "–"); e.witnessKind?.let {
+                                if (it != WitnessKind.SAME_OFFICE) {
+                                    +" ("; +it.short; +")"
+                                }
+                            }
+                            }
                             td {
                                 +when {
                                     e.status == SneezeStatus.ACTIVE && e.witness == null -> "unbestätigt"

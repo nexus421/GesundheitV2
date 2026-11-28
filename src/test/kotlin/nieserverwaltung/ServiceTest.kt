@@ -100,6 +100,15 @@ class ServiceTest {
         assertIs<LoginResult.Ok>(app.accounts.login("kim", "startpasswort", "8.8.8.8"))
     }
 
+    @Test
+    fun `eine Person sperrt nicht das ganze Buero hinter derselben IP`() {
+        repeat(6) { app.accounts.login("kim", "falsch", "10.0.0.1") }
+        assertIs<LoginResult.Blocked>(app.accounts.login("kim", "startpasswort", "10.0.0.1"))
+        assertIs<LoginResult.Ok>(app.accounts.login("lou", "startpasswort", "10.0.0.1"))
+        repeat(30) { app.accounts.login("u$it", "falsch", "10.0.0.2") }
+        assertIs<LoginResult.Blocked>(app.accounts.login("lou", "startpasswort", "10.0.0.2"))
+    }
+
     @Test fun `Sessions laufen ab und enden bei Sperre`() {
         val t = (app.accounts.login("kim", "startpasswort", "1.1.1.1") as LoginResult.Ok).token
         assertNotNull(app.accounts.session(t))

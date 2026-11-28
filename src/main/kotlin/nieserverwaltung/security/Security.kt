@@ -6,7 +6,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
 import java.time.Duration
-import java.util.Base64
+import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -86,14 +86,20 @@ object Tokens {
 }
 
 /**
- * Login-Bremse, SPEC 10.5: 5 Fehlversuche je Benutzername oder IP in 15 Minuten -> 15 Minuten Sperre.
- * Nur im Speicher; ein Neustart setzt zurück.
+ * Login-Bremse, SPEC 10.5: 5 Fehlversuche je Benutzername in 15 Minuten -> 15 Minuten Sperre.
+ * Je IP gilt eine höhere Grenze (30), damit ein Büro hinter einer gemeinsamen IP nicht durch
+ * eine einzelne Person ausgesperrt wird. Nur im Speicher; ein Neustart setzt zurück.
  */
-class LoginThrottle(private val clock: Clock, private val maxFailures: Int = 5, private val window: Duration = Duration.ofMinutes(15)) {
+class LoginThrottle(
+    private val clock: Clock,
+    private val maxFailures: Int = 5,
+    private val maxFailuresPerIp: Int = 30,
+    private val window: Duration = Duration.ofMinutes(15),
+) {
     private val failures = ConcurrentHashMap<String, MutableList<Long>>()
 
     fun isBlocked(username: String, ip: String): Boolean =
-        listOf(userKey(username), ipKey(ip)).any { key -> recent(key).size >= maxFailures }
+        recent(userKey(username)).size >= maxFailures || recent(ipKey(ip)).size >= maxFailuresPerIp
 
     fun recordFailure(username: String, ip: String) {
         val now = clock.millis()

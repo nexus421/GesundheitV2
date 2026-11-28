@@ -3,8 +3,11 @@
   "configurations": [
     {
       "name": "nieserverwaltung",
-      "runtimeExecutable": "java",
-      "runtimeArgs": ["-jar", "build/libs/nieserverwaltung.jar", "--port", "8085", "--data-dir", "dev-data"],
+      "runtimeExecutable": "./gradlew",
+      "runtimeArgs": [
+        "devRun",
+        "--quiet"
+      ],
       "port": 8085
     }
   ]

@@ -44,6 +44,17 @@ enum class Tab(val path: String, val label: String, val icon: String) {
     REGELN("/regelwerk", "Regelwerk", "§"),
 }
 
+/** Versionskennung der eigenen Assets: ändert sich mit dem Inhalt, damit Browser nach Updates neu laden. */
+object AssetVersion {
+    val value: String by lazy {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        listOf("/static/app.js", "/static/app.css").forEach { p ->
+            AssetVersion::class.java.getResourceAsStream(p)?.use { md.update(it.readBytes()) }
+        }
+        md.digest().take(5).joinToString("") { "%02x".format(it) }
+    }
+}
+
 fun buildFragment(block: FlowContent.() -> Unit): String = createHTML(prettyPrint = false).div("fragment") { block() }
 
 suspend fun ApplicationCall.respondTextHtml(text: String) = respondText(text, ContentType.Text.Html)
@@ -60,11 +71,11 @@ fun HTML.page(app: App, title: String, s: SessionInfo?, tab: Tab? = null, sse: B
         meta(name = "htmx-config", content = """{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}""")
         if (s != null) meta(name = "csrf-token", content = s.csrf)
         title("$title · Nieserverwaltung")
-        link(rel = "stylesheet", href = "/static/app.css")
+        link(rel = "stylesheet", href = "/static/app.css?v=${AssetVersion.value}")
         link(rel = "icon", href = "/static/favicon.svg", type = "image/svg+xml")
         link(rel = "manifest", href = "/static/manifest.webmanifest")
         script(src = "/static/vendor/htmx.min.js") { defer = true }
-        script(src = "/static/app.js") { defer = true }
+        script(src = "/static/app.js?v=${AssetVersion.value}") { defer = true }
     }
     body {
         if (sse) attributes["data-sse"] = "/ereignisse"

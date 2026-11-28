@@ -6,10 +6,10 @@ sealed interface Workplace {
     data object HomeOffice : Workplace
 }
 
-enum class WitnessKind(val text: String) {
-    SAME_OFFICE("Im selben Büro dabei"),
-    NEIGHBOR("Aus dem Nachbarbüro gehört"),
-    VIDEO("Im Call dabei oder Beweisvideo gesehen"),
+enum class WitnessKind(val text: String, val short: String) {
+    SAME_OFFICE("Im selben Büro dabei", "Büro"),
+    NEIGHBOR("Aus dem Nachbarbüro gehört", "Nachbarbüro"),
+    VIDEO("Im Call dabei oder Beweisvideo gesehen", "Video"),
 }
 
 /** Zeugen-Tabelle, SPEC 5.3. */

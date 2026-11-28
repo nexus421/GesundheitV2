@@ -1,21 +1,10 @@
 package nieserverwaltung
 
-import nieserverwaltung.domain.Calendar
-import nieserverwaltung.domain.DayInput
-import nieserverwaltung.domain.Scoring
-import nieserverwaltung.domain.SneezeFact
-import nieserverwaltung.domain.SneezeStatus
-import nieserverwaltung.domain.WitnessKind
-import nieserverwaltung.domain.Witnessing
-import nieserverwaltung.domain.Workplace
+import nieserverwaltung.domain.*
 import nieserverwaltung.security.Passwords
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class ScoringTest {
     private fun ok(weight: Int = 1) = SneezeFact(weight, SneezeStatus.ACTIVE, witnessed = true)
@@ -172,5 +161,6 @@ class ConfigTest {
         assertFailsWith<IllegalArgumentException> { Config.parse(arrayOf("--port", "0")) }
         assertFailsWith<IllegalArgumentException> { Config.parse(arrayOf("--port")) }
         assertFailsWith<IllegalArgumentException> { Config.parse(arrayOf("--unsinn")) }
+        assertTrue(Config.parse(arrayOf("--version")).version)
     }
 }

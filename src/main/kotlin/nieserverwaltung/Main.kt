@@ -8,7 +8,13 @@ import java.nio.file.Path
 import java.time.Clock
 import kotlin.system.exitProcess
 
-data class Config(val port: Int = 8080, val host: String = "0.0.0.0", val dataDir: Path = Path.of("data"), val help: Boolean = false) {
+data class Config(
+    val port: Int = 8080,
+    val host: String = "0.0.0.0",
+    val dataDir: Path = Path.of("data"),
+    val help: Boolean = false,
+    val version: Boolean = false,
+) {
     companion object {
         val HELP = """
             Offizielle Nieserverwaltung
@@ -19,6 +25,7 @@ data class Config(val port: Int = 8080, val host: String = "0.0.0.0", val dataDi
               --host <adresse>     Adresse, an die der Server bindet (Standard 0.0.0.0;
                                    hinter einem Reverse-Proxy: 127.0.0.1)
               --data-dir <pfad>    Datenverzeichnis (Standard ./data, wird angelegt)
+              --version            Version anzeigen
               --help               Diese Hilfe
         """.trimIndent()
 
@@ -40,6 +47,7 @@ data class Config(val port: Int = 8080, val host: String = "0.0.0.0", val dataDi
                     "--host" -> c.copy(host = value(name, inline).ifBlank { throw IllegalArgumentException("Leerer Host.") })
                     "--data-dir" -> c.copy(dataDir = Path.of(value(name, inline).ifBlank { throw IllegalArgumentException("Leeres Datenverzeichnis.") }))
                     "--help", "-h" -> c.copy(help = true)
+                    "--version" -> c.copy(version = true)
                     else -> throw IllegalArgumentException("Unbekanntes Argument: $a")
                 }
                 i++
@@ -62,7 +70,12 @@ fun main(args: Array<String>) {
         println(Config.HELP)
         return
     }
+    if (config.version) {
+        println("Nieserverwaltung ${BuildConfig.VERSION}")
+        return
+    }
     val log = LoggerFactory.getLogger("nieserverwaltung")
+    log.info("Offizielle Nieserverwaltung {} startet", BuildConfig.VERSION)
     val app = App(config.dataDir, Clock.systemUTC())
     app.bootstrap()?.let { pw ->
         log.warn("=== NIESERVERWALTUNG: Initialpasswort für 'admin': {} (bitte sofort ändern) ===", pw)
