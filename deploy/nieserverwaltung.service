@@ -1,0 +1,32 @@
+[Unit]
+Description=Offizielle Nieserverwaltung
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Ein Benutzer, den es nur gibt, solange der Dienst läuft; niemand muss ihn anlegen. Die Daten liegen in
+# /var/lib/nieserverwaltung, das systemd mit Modus 0700 anlegt.
+DynamicUser=yes
+StateDirectory=nieserverwaltung
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/nieserverwaltung
+# Hinter einem Reverse-Proxy nur auf localhost lauschen. Ohne Proxy --host 0.0.0.0 (dann aber ohne HTTPS).
+ExecStart=/usr/bin/java -Xmx256m -XX:+ExitOnOutOfMemoryError -jar /opt/nieserverwaltung/nieserverwaltung.jar --host 127.0.0.1 --port 8080 --data-dir /var/lib/nieserverwaltung
+Restart=on-failure
+# 2 = ungültige Argumente, ein Neustart hilft da nicht.
+RestartPreventExitStatus=2
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

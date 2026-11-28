@@ -1,0 +1,145 @@
+# Entwicklung
+
+JDK 25 (Amazon Corretto, die Toolchain ist darauf festgelegt und lädt nichts automatisch nach). Immer den
+Gradle-Wrapper benutzen.
+
+## Bauen und testen
+
+```bash
+./gradlew build
+```
+
+Kompiliert, führt alle Tests aus und baut `build/libs/nieserverwaltung.jar` (`./gradlew shadowJar` allein überspringt
+die Tests). Die CI macht dasselbe bei jedem Push und startet das JAR danach einmal
+([.github/smoke-test.sh](../.github/smoke-test.sh)).
+
+JUnit überspringt Testmethoden still, die nicht `Unit` liefern. Deshalb `fun x() = testApplication { ... }` nur mit
+Ausdrücken, die `Unit` ergeben.
+
+## Lokal starten
+
+```bash
+./gradlew devRun
+```
+
+Startet auf `http://localhost:8085`, Daten in `dev-data/` (nicht im Repository). Das Initialpasswort steht beim
+ersten Start im Log. `.claude/launch.json` hat denselben Start als `nieserverwaltung` für die Browser-Vorschau.
+`devRun` läuft aus den kompilierten Klassen, ein neues JAR stört ihn also nicht.
+
+## Release
+
+1. `version` in `build.gradle.kts` setzen, committen und pushen.
+2. Auf GitHub ein Release mit dem Tag `v<version>` veröffentlichen.
+
+[release.yml](../.github/workflows/release.yml) prüft, dass Tag und Version passen, führt alle Tests aus, prüft die
+Service-Dateien und die Version im JAR, startet es einmal und hängt `nieserverwaltung.jar` und
+`nieserverwaltung.jar.sha256` an das Release.
+
+Die Actions sind auf Commit-Hashes festgelegt. Einmal pro Woche öffnet [Dependabot](../.github/dependabot.yml) einen
+Pull Request mit allen neuen Versionen. Auf Hashes festgelegte Actions bekommen keine Dependabot-Warnungen, diese Pull
+Requests sind der einzige Weg, wie ihre Korrekturen ankommen. `gradle/actions/setup-gradle` cacht über eine nicht
+quelloffene Komponente unter den [Gradle Terms of Use](https://gradle.com/legal/terms-of-use/),
+`cache-provider: basic` würde das vermeiden. Pushes auf `master` melden den Abhängigkeitsgraphen an GitHub, damit
+Dependabot vor bekannten Lücken in Bibliotheken warnt.
+
+## Abhängigkeiten aktualisieren
+
+Alle direkten Versionen stehen in [gradle/libs.versions.toml](../gradle/libs.versions.toml). Abhängigkeiten kommen
+nur aus Maven Central, Plugins nur aus dem Gradle Plugin Portal (`settings.gradle.kts`). Jede Datei, auch transitive,
+ist mit SHA-256 in [gradle/verification-metadata.xml](../gradle/verification-metadata.xml) festgehalten. Eine
+abweichende Prüfsumme bricht den Build ab. Quellen- und Javadoc-JARs sind ausgenommen, die lädt nur die IDE.
+
+Nach einer Versionsänderung die Prüfsummen neu schreiben und den Diff ansehen:
+
+```bash
+./gradlew --write-verification-metadata sha256 build
+```
+
+Immer die neueste stabile Version nehmen, keine Alpha, Beta, RC oder Milestone (SPEC 10). Ein Gradle-Update braucht
+die Prüfsumme von `https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256`, den Befehl zweimal
+ausführen:
+
+```bash
+./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <prüfsumme>
+```
+
+Nach Änderungen an Abhängigkeiten oder der Shadow-Konfiguration die zusammengeführten Service-Dateien prüfen (die CI
+tut das auch):
+
+```bash
+unzip -p build/libs/nieserverwaltung.jar META-INF/services/java.sql.Driver
+```
+
+Muss `org.sqlite.JDBC` ausgeben. Neue Bibliotheken auch in
+[DRITTANBIETER.txt](../src/main/resources/licenses/DRITTANBIETER.txt) und [Lizenzen](lizenzen.md) eintragen.
+
+htmx und Comic Neue liegen unter `src/main/resources/static/vendor`, Herkunft und SHA-256 in
+[VENDOR.md](../src/main/resources/static/vendor/VENDOR.md).
+
+## Datenbank
+
+SQLite mit Exposed. Das Schema steht in nummerierten Dateien unter `src/main/resources/db/migration`. Eine Änderung
+ist immer eine neue Datei `V002__....sql`, hinten in `Migrator.FILES` eingetragen. Eingespielte Dateien nie ändern,
+ihre Prüfsumme steht in `schema_version` und der Start bricht bei einer Abweichung ab.
+
+## Projektaufbau
+
+| Paket / Datei         | Inhalt                                                                          |
+|-----------------------|---------------------------------------------------------------------------------|
+| `Main.kt`             | Start-Argumente, Erststart, Server                                              |
+| `App.kt`              | Verdrahtung, Gruppe, Modell `User`, Zähler, Live-Ereignisse                     |
+| `domain`              | Reine Spiellogik: feste Werte (`Regelwerk20`), Kalender, Punkte, Zeugen-Tabelle |
+| `security`            | Argon2id, Tokens, Login-Bremse                                                  |
+| `db`                  | Verbindung, Migrator, Tabellen                                                  |
+| `service`             | Accounts, Orte, Nieser, Tagesabschluss, Regelwerk, Bilder                       |
+| `web`                 | Plugins und Sicherheit, Layout, die Routen jeder Seite                          |
+| `resources/static`    | `app.css`, `app.js`, Icons, Manifest, eingebundene Fremddateien                 |
+| `resources/regelwerk` | Regelwerk 2.0 als Markdown, beim ersten Start in die Datenbank übernommen       |
+| `resources/licenses`  | Lizenztexte der Fremdkomponenten                                                |
+
+Die Spezifikation ist [gesundheit-uebergabe/SPEC.md](../gesundheit-uebergabe/SPEC.md), das verbindliche Regelwerk
+[gesundheit-uebergabe/REGELWERK.md](../gesundheit-uebergabe/REGELWERK.md).
+
+## Endpunkte
+
+Alles außer `/anmelden`, `/healthz`, `/static/*`, `/schild/*`, `/nase/*` und `/dienstsiegel.svg` braucht eine
+Sitzung. Jede ändernde Anfrage braucht `Origin` und CSRF-Token.
+
+| Methode   | Pfad                                                                                            | Zweck                                          |
+|-----------|-------------------------------------------------------------------------------------------------|------------------------------------------------|
+| GET       | `/healthz`                                                                                      | Lebenszeichen, liefert `ok`                    |
+| GET, POST | `/anmelden`                                                                                     | Login                                          |
+| POST      | `/abmelden`                                                                                     | Sitzung beenden                                |
+| GET, POST | `/passwort-aendern`                                                                             | Pflicht-Passwortwechsel                        |
+| GET, POST | `/einrichtung`                                                                                  | Einrichtungsassistent der Amtsleitung          |
+| GET, POST | `/vereidigung`                                                                                  | Vereidigung, POST als Multipart                |
+| GET       | `/heute`, `/heute/inhalt`                                                                       | Heute-Seite, nachladbarer Inhalt               |
+| POST      | `/nieser/{userId}`                                                                              | Nieser melden (`gewicht`, `art`)               |
+| POST      | `/nieser/{id}/rueckgaengig`, `/nieser/{id}/gesundheit`                                          | Rückgängig, bezeugen                           |
+| POST      | `/arbeitsort`                                                                                   | Arbeitsort umschalten                          |
+| GET       | `/ereignisse`                                                                                   | Server-Sent Events für die Live-Aktualisierung |
+| GET       | `/regelwerk`                                                                                    | Regelwerk und Unterschriftenliste              |
+| GET       | `/ausweis`                                                                                      | Dienstausweis und Profil                       |
+| POST      | `/ausweis/name`, `/ausweis/avatar`, `/ausweis/passwort`, `/ausweis/ueberall-abmelden`           | Profilaktionen                                 |
+| GET       | `/verwaltung`                                                                                   | Verwaltung (nur Amtsleitung)                   |
+| POST      | `/verwaltung/konto...`, `/verwaltung/standort...`, `/verwaltung/buero...`, `/verwaltung/gruppe` | Verwaltungsaktionen                            |
+| GET       | `/akten`, `/amtsblatt`, `/ruhmeshalle`                                                          | Platzhalter bis Stufe 2 und 3                  |
+| GET       | `/avatar/{id}`, `/unterschrift/{id}`                                                            | Foto und Unterschrift (mit Sitzung)            |
+| GET       | `/schild/{tag,woche,monat,jahr,amt}.svg`, `/nase/{n}.svg`, `/dienstsiegel.svg`                  | Grafiken                                       |
+
+## Prüfstand
+
+Geprüft:
+
+- Alle automatischen Tests: Punkteberechnung, Kalender, Zeugen-Tabelle, Passwörter, Start-Argumente, Migrator,
+  Melden, Joker, Rückgängig, Bezeugen, Tagesabschluss, Login-Bremse, Sitzungen, Verwaltung, Bilder, Sicherheits-Header,
+  Origin- und CSRF-Prüfung.
+- Der ganze Ablauf im Browser mit drei Personen an zwei Standorten, am Handy und am Desktop.
+- Das Fat-JAR mit leerem Datenverzeichnis (Rauchtest).
+
+Noch offen:
+
+- Betrieb hinter einem echten Reverse-Proxy mit HTTPS.
+- Der Tagesabschluss im Echtbetrieb über Mitternacht (bisher nur mit verstellter Uhr in Tests).
+
+[Zurück zur README](../README.md)
