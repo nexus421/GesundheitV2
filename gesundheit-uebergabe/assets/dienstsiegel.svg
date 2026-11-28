@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Dienstsiegel der Offiziellen Nieserverwaltung (Stempel-Optik).
+  Verwendung: Urkunde "Nieser des Jahres", Dienstausweis, Stempel-Animationen.
+  Einfarbig; Farbe ueber currentColor (Standard Stempelblau #1F4E9C, per CSS aenderbar).
+  Keine Platzhalter, keine Skripte, keine externen Verweise.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" color="#1F4E9C">
+  <defs>
+    <path id="bogen-oben" d="M 70 200 A 130 130 0 0 1 330 200"/>
+    <path id="bogen-unten" d="M 62 200 A 138 138 0 0 0 338 200"/>
+  </defs>
+  <g fill="none" stroke="currentColor">
+    <circle cx="200" cy="200" r="190" stroke-width="8"/>
+    <circle cx="200" cy="200" r="176" stroke-width="3"/>
+    <circle cx="200" cy="200" r="104" stroke-width="3"/>
+  </g>
+  <g fill="currentColor" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-weight="bold">
+    <text font-size="30" letter-spacing="2">
+      <textPath href="#bogen-oben" startOffset="50%" text-anchor="middle">OFFIZIELLE</textPath>
+    </text>
+    <text font-size="30" letter-spacing="2">
+      <textPath href="#bogen-unten" startOffset="50%" text-anchor="middle" dominant-baseline="hanging">NIESERVERWALTUNG</textPath>
+    </text>
+    <circle cx="48" cy="200" r="6"/>
+    <circle cx="352" cy="200" r="6"/>
+    <!-- Mitte: kleines Ortsschild -->
+    <rect x="118" y="150" width="164" height="94" rx="12" fill="none" stroke="currentColor" stroke-width="5"/>
+    <rect x="118" y="193" width="164" height="5"/>
+    <text x="200" y="185" font-size="25" text-anchor="middle">Gesundheit</text>
+    <text x="200" y="232" font-size="22" text-anchor="middle" font-weight="normal">amtlich</text>
+    <text x="200" y="272" font-size="16" text-anchor="middle" letter-spacing="1">DIENSTSIEGEL</text>
+  </g>
+</svg>

@@ -1,0 +1,13 @@
+{
+  "name": "Offizielle Nieserverwaltung",
+  "short_name": "Nieserverwaltung",
+  "lang": "de",
+  "start_url": "/heute",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF8F0",
+  "theme_color": "#FFCF39",
+  "icons": [
+    { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

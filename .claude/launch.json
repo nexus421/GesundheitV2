@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "nieserverwaltung",
+      "runtimeExecutable": "java",
+      "runtimeArgs": ["-jar", "build/libs/nieserverwaltung.jar", "--port", "8085", "--data-dir", "dev-data"],
+      "port": 8085
+    }
+  ]
+}

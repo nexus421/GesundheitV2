@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Gesundheits-Schild (Ortsschild-Optik), Vorlage fuer die Web-Version.
+  Nachgebaut nach NieserChallange.pdf (2018). Masse wie Original-Raster 1280x832.
+  Platzhalter (vom Server ersetzen, Texte XML-escapen!):
+    {{TITEL_PRAEFIX}}       z. B. "Nieser des" / "Nieser der"
+    {{TITEL_WORT}}          z. B. "Tages" / "Woche" / "Monats" / "Jahres"
+    {{TITEL_WORT_GEWICHT}}  "normal" oder fuer das Jahresschild "bold"
+    {{TITEL_WORT_STIL}}     "normal" oder fuer das Jahresschild "italic"
+    {{NAME_ZEILE}}          z. B. "Marvin" (nur Jahresschild, sonst leer)
+    {{FUSSZEILE}}           z. B. "2026" (optional, sonst leer)
+    {{SCHRIFT_STYLE}}       In der App: leer (Schrift kommt per @font-face aus dem App-CSS,
+                            die CSP verbietet Inline-Styles).
+                            Beim SVG-/PNG-Download: ein komplettes Element
+                            <style>@font-face{font-family:'Comic Neue';src:url(data:font/woff2;base64,...)}</style>
+                            (wird NICHT escaped, kommt nur vom Server).
+  Farben: Gelb #FFCF39, Schwarz #000000.
+  Schriften: oben serifenlose Grotesk (Original: Arial/Liberation Sans),
+             unten Comic-Schrift (Original: Comic Sans MS; frei: "Comic Neue").
+  Keine Unterschriften auf dem Schild. Die Urkunde (SPEC 5.9) setzt Dienstsiegel und
+  den Hinweis "maschinell erstellt, ohne Unterschrift gueltig" ausserhalb des Schilds.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 832" width="1280" height="832">
+  {{SCHRIFT_STYLE}}
+  <rect x="0" y="0" width="1280" height="832" rx="80" ry="80" fill="#000000"/>
+  <rect x="30" y="30" width="1220" height="772" rx="52" ry="52" fill="#FFCF39"/>
+  <rect x="30" y="390" width="1220" height="38" fill="#000000"/>
+  <text x="640" y="290" text-anchor="middle" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-size="190" fill="#000">Gesundheit</text>
+  <text x="640" y="360" text-anchor="middle" font-family="Arial, 'Liberation Sans', sans-serif" font-size="48" font-weight="bold" fill="#000">{{NAME_ZEILE}}</text>
+  <text x="640" y="640" text-anchor="middle" font-family="'Comic Neue', 'Comic Sans MS', cursive" font-size="120" fill="#000">{{TITEL_PRAEFIX}} <tspan font-weight="{{TITEL_WORT_GEWICHT}}" font-style="{{TITEL_WORT_STIL}}">{{TITEL_WORT}}</tspan></text>
+  <text x="640" y="760" text-anchor="middle" font-family="Arial, 'Liberation Sans', sans-serif" font-size="40" fill="#000">{{FUSSZEILE}}</text>
+</svg>

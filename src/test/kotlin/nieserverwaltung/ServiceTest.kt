@@ -1,0 +1,255 @@
+package nieserverwaltung
+
+import nieserverwaltung.db.Awards
+import nieserverwaltung.db.DayResults
+import nieserverwaltung.db.Migrator
+import nieserverwaltung.db.Sneezes
+import nieserverwaltung.db.Users
+import nieserverwaltung.domain.WitnessKind
+import nieserverwaltung.service.LoginResult
+import nieserverwaltung.service.OathData
+import nieserverwaltung.service.ReportOutcome
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.neq
+import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import java.nio.file.Files
+import java.nio.file.Path
+import java.sql.DriverManager
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Verstellbare Uhr für Tests. */
+class TestClock(var now: Instant) : Clock() {
+    override fun getZone(): ZoneId = ZoneId.of("UTC")
+    override fun withZone(zone: ZoneId?): Clock = this
+    override fun instant(): Instant = now
+    fun advance(d: Duration) { now = now.plus(d) }
+}
+
+val BERLIN: ZoneId = ZoneId.of("Europe/Berlin")
+
+/** Fertig eingerichtete Instanz: Admin "admin" und "kim" in Büro 1, "lou" in Büro 2 (selber Standort). */
+class Fixture(start: ZonedDateTime = ZonedDateTime.of(2026, 11, 27, 9, 0, 0, 0, BERLIN)) {
+    val dir: Path = Files.createTempDirectory("nv-test")
+    val clock = TestClock(start.toInstant())
+    val app = App(dir, clock)
+    val adminPw: String = app.bootstrap()!!
+    val sig = javax.imageio.ImageIO.read(javaClass.getResourceAsStream("/test-unterschrift.png")).let { img ->
+        java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(img, "png", it) }.toByteArray()
+    }
+
+    lateinit var admin: User
+    lateinit var kim: User
+    lateinit var lou: User
+
+    init {
+        app.accounts.setup(app.accounts.byId(1)!!, "Test GmbH", "Europe/Berlin", "admin", "Hauptsitz", "Büro 1")
+        app.places.addOffice(app.places.list().sites.single().id, "Büro 2")
+        val offices = app.places.list().offices.associateBy { it.name }
+        admin = swear(1, "Admin", offices.getValue("Büro 1").id)
+        app.accounts.create("kim", "startpasswort")
+        app.accounts.create("lou", "startpasswort")
+        kim = swear(app.accounts.all().first { it.username == "kim" }.id, "Kim", offices.getValue("Büro 1").id)
+        lou = swear(app.accounts.all().first { it.username == "lou" }.id, "Lou", offices.getValue("Büro 2").id)
+        // Startpasswort gilt in den Tests als bereits geändert.
+        app.db.write { Users.update({ Users.id neq 0 }) { it[mustChangePassword] = false } }
+        admin = reload(admin); kim = reload(kim); lou = reload(lou)
+    }
+
+    fun swear(id: Int, name: String, office: Int, birth: Pair<Int, Int>? = null): User =
+        app.accounts.swear(
+            app.accounts.byId(id)!!,
+            OathData(name, "NOSE", null, 1, office, false, birth?.first, birth?.second, sig),
+        )
+
+    fun reload(u: User) = app.accounts.byId(u.id)!!
+
+    fun close() = dir.toFile().deleteRecursively()
+}
+
+class ServiceTest {
+    private val f = Fixture()
+    private val app = f.app
+
+    @AfterTest fun cleanup() { f.close() }
+
+    @Test fun `Initialpasswort und Erstlogin`() {
+        val r = app.accounts.login("admin", f.adminPw, "1.2.3.4")
+        assertIs<LoginResult.Ok>(r)
+        assertNotNull(app.accounts.session(r.token))
+        assertIs<LoginResult.Wrong>(app.accounts.login("admin", "falsch", "1.2.3.4"))
+        assertIs<LoginResult.Wrong>(app.accounts.login("niemand", "falsch", "1.2.3.4"))
+    }
+
+    @Test fun `Login-Bremse nach 5 Fehlversuchen, 15 Minuten`() {
+        repeat(5) { app.accounts.login("kim", "falsch", "9.9.9.9") }
+        assertIs<LoginResult.Blocked>(app.accounts.login("kim", "startpasswort", "8.8.8.8"))
+        f.clock.advance(Duration.ofMinutes(16))
+        assertIs<LoginResult.Ok>(app.accounts.login("kim", "startpasswort", "8.8.8.8"))
+    }
+
+    @Test fun `Sessions laufen ab und enden bei Sperre`() {
+        val t = (app.accounts.login("kim", "startpasswort", "1.1.1.1") as LoginResult.Ok).token
+        assertNotNull(app.accounts.session(t))
+        app.accounts.setLocked(f.kim.id, true)
+        assertNull(app.accounts.session(t))
+        app.accounts.setLocked(f.kim.id, false)
+        assertIs<LoginResult.Ok>(app.accounts.login("kim", "startpasswort", "1.1.1.1"))
+        val t2 = (app.accounts.login("kim", "startpasswort", "1.1.1.1") as LoginResult.Ok).token
+        f.clock.advance(Duration.ofDays(181))
+        assertNull(app.accounts.session(t2))
+    }
+
+    @Test fun `Kollege im selben Buero meldet ohne Rueckfrage`() {
+        val r = app.sneezes.report(f.kim, f.admin.id, 1, null)
+        assertIs<ReportOutcome.Booked>(r)
+        assertEquals("2026/0001", r.caseNo)
+        assertEquals(false, r.unconfirmed)
+    }
+
+    @Test fun `Nachbarbuero braucht Aussage`() {
+        val r = app.sneezes.report(f.lou, f.kim.id, 1, null)
+        assertIs<ReportOutcome.NeedsChoice>(r)
+        assertEquals(listOf(WitnessKind.NEIGHBOR, WitnessKind.VIDEO), r.options)
+        assertIs<ReportOutcome.Booked>(app.sneezes.report(f.lou, f.kim.id, 1, WitnessKind.NEIGHBOR))
+        assertFailsWith<UserError> { app.sneezes.report(f.lou, f.kim.id, 1, WitnessKind.SAME_OFFICE) }
+    }
+
+    @Test fun `Home-Office nur per Video`() {
+        app.accounts.setWorkplace(f.kim, null, true)
+        val r = app.sneezes.report(f.admin, f.kim.id, 1, null)
+        assertIs<ReportOutcome.NeedsChoice>(r)
+        assertEquals(listOf(WitnessKind.VIDEO), r.options)
+    }
+
+    @Test fun `Doppelnieser-Joker einmal pro Tag (§3_4_1)`() {
+        val a = app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked
+        assertEquals(2, a.weight)
+        val b = app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked
+        assertEquals(1, b.weight)
+        assertTrue(b.jokerDowngraded)
+        // Am naechsten Tag wieder verfuegbar
+        f.clock.advance(Duration.ofDays(1))
+        assertEquals(2, (app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked).weight)
+    }
+
+    @Test fun `Rueckgaengig nur Melder, nur kurz, gibt Joker zurueck`() {
+        val a = app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked
+        assertFailsWith<UserError> { app.sneezes.undo(f.kim, a.sneezeId) }
+        app.sneezes.undo(f.admin, a.sneezeId)
+        assertEquals(2, (app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked).weight)
+        val c = app.sneezes.report(f.admin, f.kim.id, 1, null) as ReportOutcome.Booked
+        f.clock.advance(Duration.ofSeconds(30))
+        assertFailsWith<UserError> { app.sneezes.undo(f.admin, c.sneezeId) }
+    }
+
+    @Test fun `Selbstmeldung wartet auf Zeugen, selbst bezeugen geht nicht`() {
+        val a = app.sneezes.report(f.kim, f.kim.id, 1, null) as ReportOutcome.Booked
+        assertTrue(a.unconfirmed)
+        assertEquals(0, app.sneezes.today(f.kim).tiles.first { it.user.id == f.kim.id }.score.points)
+        assertFailsWith<UserError> { app.sneezes.confirm(f.kim, a.sneezeId, null) }
+        app.sneezes.confirm(f.admin, a.sneezeId, null)
+        assertEquals(1, app.sneezes.today(f.kim).tiles.first { it.user.id == f.kim.id }.score.points)
+        assertFailsWith<UserError> { app.sneezes.confirm(f.lou, a.sneezeId, WitnessKind.VIDEO) }
+    }
+
+    @Test fun `Tagesabschluss verfallen Sieger idempotent`() {
+        // Tag 1 (27.11.): Kim 2, Lou 2 (Gleichstand), Admin 1 unbestaetigt
+        app.sneezes.report(f.admin, f.kim.id, 2, null)
+        app.sneezes.report(f.lou, f.lou.id, 1, null).let { app.sneezes.confirm(f.kim, (it as ReportOutcome.Booked).sneezeId, WitnessKind.NEIGHBOR) }
+        app.sneezes.report(f.kim, f.lou.id, 1, WitnessKind.VIDEO)
+        val pending = app.sneezes.report(f.admin, f.admin.id, 1, null) as ReportOutcome.Booked
+        assertTrue(app.closing.closeDue().isEmpty()) // Tag laeuft noch
+
+        f.clock.advance(Duration.ofHours(16)) // 28.11. 01:00 -> keine offenen Antraege -> sofort abschliessen
+        val closed = app.closing.closeDue()
+        assertEquals(listOf(java.time.LocalDate.of(2026, 11, 27)), closed)
+        assertTrue(app.closing.closeDue().isEmpty())
+
+        app.db.read {
+            val status = Sneezes.selectAll().where { Sneezes.id eq pending.sneezeId }.single()[Sneezes.status]
+            assertEquals("EXPIRED", status)
+            val winners = Awards.selectAll().where { Awards.day eq "2026-11-27" }.map { it[Awards.userId] }.toSet()
+            assertEquals(setOf(f.kim.id, f.lou.id), winners)
+            val adminRes = DayResults.selectAll().where { DayResults.userId eq f.admin.id }.single()
+            assertEquals(0, adminRes[DayResults.points])
+        }
+        assertFailsWith<UserError> { app.sneezes.confirm(f.kim, pending.sneezeId, null) }
+        assertTrue(app.sneezes.today(f.kim).tiles.first { it.user.id == f.kim.id }.crown)
+    }
+
+    @Test fun `Tag ohne Punkte hat keinen Sieger`() {
+        f.clock.advance(Duration.ofDays(1))
+        app.closing.closeDue()
+        app.db.read { assertTrue(Awards.selectAll().empty()) }
+    }
+
+    @Test fun `Geburtstag verdoppelt in der Heute-Ansicht`() {
+        app.accounts.setBirthday(f.kim.id, 11, 27)
+        app.sneezes.report(f.admin, f.kim.id, 1, null)
+        val tile = app.sneezes.today(f.admin).tiles.first { it.user.id == f.kim.id }
+        assertEquals(2, tile.score.points)
+        assertTrue(tile.birthday)
+    }
+
+    @Test fun `mindestens ein aktiver Admin bleibt`() {
+        assertFailsWith<UserError> { app.accounts.setAdmin(f.admin.id, false) }
+        assertFailsWith<UserError> { app.accounts.setLocked(f.admin.id, true) }
+        assertFailsWith<UserError> { app.accounts.delete(f.admin.id) }
+        app.accounts.setAdmin(f.kim.id, true)
+        app.accounts.setAdmin(f.admin.id, false)
+    }
+
+    @Test fun `Loeschen anonymisiert und behaelt Nieser`() {
+        app.sneezes.report(f.admin, f.kim.id, 1, null)
+        app.accounts.delete(f.kim.id)
+        val k = app.accounts.byId(f.kim.id)!!
+        assertEquals(UserStatus.DELETED, k.status)
+        assertTrue(k.displayName!!.startsWith("Ehemalige(r) Mitstreiter(in) #"))
+        assertNull(k.birthMonth)
+        app.db.read { assertEquals(1, Sneezes.selectAll().where { Sneezes.userId eq f.kim.id }.count()) }
+        assertIs<LoginResult.Wrong>(app.accounts.login("kim", "startpasswort", "1.1.1.1"))
+    }
+
+    @Test fun `Anzeigename eindeutig`() {
+        assertFailsWith<UserError> { app.accounts.updateDisplayName(f.lou, "kim") }
+    }
+
+    @Test fun `Buero mit Personen oder Niesern nicht loeschbar`() {
+        val b1 = app.places.list().offices.first { it.name == "Büro 1" }.id
+        assertFailsWith<UserError> { app.places.deleteOffice(b1) }
+    }
+}
+
+class MigratorTest {
+    @Test fun `einspielen, wiederholen, Pruefsumme`() {
+        val f = Files.createTempFile("nv-mig", ".db")
+        DriverManager.getConnection("jdbc:sqlite:$f").use { c ->
+            val files = listOf("V001__a.sql" to "CREATE TABLE a (x INTEGER); -- Kommentar; mit Semikolon\nINSERT INTO a VALUES (1);")
+            Migrator.migrate(c, files)
+            Migrator.migrate(c, files)
+            c.createStatement().executeQuery("SELECT count(*) FROM a").use { rs -> rs.next(); assertEquals(1, rs.getInt(1)) }
+            assertFailsWith<IllegalStateException> {
+                Migrator.migrate(c, listOf("V001__a.sql" to "CREATE TABLE a (y INTEGER);"))
+            }
+        }
+        Files.deleteIfExists(f)
+    }
+
+    @Test fun `Versionsnummer aus dem Namen`() {
+        assertEquals(12, Migrator.versionOf("V012__neu.sql"))
+        assertFailsWith<IllegalStateException> { Migrator.versionOf("kaputt.sql") }
+    }
+}

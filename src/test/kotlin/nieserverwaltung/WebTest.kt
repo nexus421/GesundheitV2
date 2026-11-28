@@ -1,0 +1,151 @@
+package nieserverwaltung
+
+import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.parameters
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import nieserverwaltung.service.Images
+import nieserverwaltung.web.module
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class WebTest {
+    private val f = Fixture()
+
+    @AfterTest fun cleanup() { f.close() }
+
+    private fun ApplicationTestBuilder.setup() {
+        application { module(f.app) }
+    }
+
+    private suspend fun ApplicationTestBuilder.loginKim(): Pair<String, String> {
+        val client = createClient { followRedirects = false }
+        val r = client.submitForm("/anmelden", parameters { append("benutzername", "kim"); append("passwort", "startpasswort") }) {
+            header(HttpHeaders.Origin, "http://localhost")
+        }
+        val cookie = r.headers.getAll(HttpHeaders.SetCookie)!!.first { it.startsWith("nv_sitzung=") }.substringBefore(';')
+        val token = cookie.substringAfter('=')
+        val csrf = f.app.accounts.session(token)!!.csrf
+        return cookie to csrf
+    }
+
+    @Test fun `Sicherheits-Header auf jeder Seite`() = testApplication {
+        setup()
+        val r = createClient { followRedirects = false }.get("/anmelden")
+        assertEquals(HttpStatusCode.OK, r.status)
+        assertTrue(r.headers["Content-Security-Policy"]!!.contains("script-src 'self'"))
+        assertEquals("nosniff", r.headers["X-Content-Type-Options"])
+        assertEquals("DENY", r.headers["X-Frame-Options"])
+    }
+
+    @Test fun `ohne Anmeldung zur Anmeldung`() = testApplication {
+        setup()
+        val r = createClient { followRedirects = false }.get("/heute")
+        assertEquals(HttpStatusCode.Found, r.status)
+        assertEquals("/anmelden", r.headers[HttpHeaders.Location])
+    }
+
+    @Test fun `fremder Ursprung wird abgewiesen`() = testApplication {
+        setup()
+        val client = createClient { followRedirects = false }
+        val evil = client.submitForm("/anmelden", parameters { append("benutzername", "kim"); append("passwort", "startpasswort") }) {
+            header(HttpHeaders.Origin, "https://boese.example")
+        }
+        assertEquals(HttpStatusCode.Forbidden, evil.status)
+        val none = client.submitForm("/anmelden", parameters { append("benutzername", "kim"); append("passwort", "startpasswort") })
+        assertEquals(HttpStatusCode.Forbidden, none.status)
+    }
+
+    @Test fun `Session-Cookie HttpOnly und SameSite`() = testApplication {
+        setup()
+        val r = createClient { followRedirects = false }.submitForm("/anmelden", parameters { append("benutzername", "kim"); append("passwort", "startpasswort") }) {
+            header(HttpHeaders.Origin, "http://localhost")
+        }
+        val c = r.headers.getAll(HttpHeaders.SetCookie)!!.first { it.startsWith("nv_sitzung=") }
+        assertTrue(c.contains("HttpOnly"))
+        assertTrue(c.contains("SameSite=Lax"))
+    }
+
+    @Test fun `Aktion ohne CSRF-Token wird abgewiesen, mit Token verbucht`() = testApplication {
+        setup()
+        val (cookie, csrf) = loginKim()
+        val client = createClient { followRedirects = false }
+        val ohne = client.post("/nieser/${f.admin.id}") {
+            header(HttpHeaders.Cookie, cookie)
+            header(HttpHeaders.Origin, "http://localhost")
+        }
+        assertEquals(HttpStatusCode.Forbidden, ohne.status)
+        val mit = client.submitForm("/nieser/${f.admin.id}", parameters { append("gewicht", "1") }) {
+            header(HttpHeaders.Cookie, cookie)
+            header(HttpHeaders.Origin, "http://localhost")
+            header("X-CSRF-Token", csrf)
+            header("HX-Request", "true")
+        }
+        assertEquals(HttpStatusCode.OK, mit.status)
+        assertTrue(mit.bodyAsText().contains("VERBUCHT"))
+        assertEquals("heute-geaendert", mit.headers["HX-Trigger"])
+    }
+
+    @Test fun `Verwaltung nur fuer die Amtsleitung`() = testApplication {
+        setup()
+        val (cookie, _) = loginKim()
+        val r = createClient { followRedirects = false }.get("/verwaltung") { header(HttpHeaders.Cookie, cookie) }
+        assertEquals(HttpStatusCode.Forbidden, r.status)
+    }
+
+    @Test fun `Schild-SVG mit eingebetteter Schrift und eigener CSP`() = testApplication {
+        setup()
+        val r = createClient { }.get("/schild/jahr.svg")
+        assertEquals(HttpStatusCode.OK, r.status)
+        val body = r.bodyAsText()
+        assertTrue(body.contains("font/woff2;base64,"))
+        assertTrue(body.contains("font-style=\"italic\""))
+        assertTrue(!body.contains("{{"))
+        assertTrue(r.headers["Content-Security-Policy"]!!.startsWith("default-src 'none'"))
+    }
+}
+
+class ImagesTest {
+    @Test fun `Avatar wird zugeschnitten und als JPEG neu kodiert`() {
+        val img = java.awt.image.BufferedImage(400, 300, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(img, "png", it) }.toByteArray()
+        val out = Images.avatar(png)
+        val back = javax.imageio.ImageIO.read(out.inputStream())
+        assertNotNull(back)
+        assertEquals(256, back.width)
+        assertEquals(256, back.height)
+        assertEquals(0xFF.toByte(), out[0])
+    }
+
+    @Test fun `falsche Formate und Riesenbilder werden abgelehnt`() {
+        assertFailsWith<UserError> { Images.avatar("GIF89a".toByteArray()) }
+        val big = java.awt.image.BufferedImage(4100, 10, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(big, "png", it) }.toByteArray()
+        assertFailsWith<UserError> { Images.avatar(png) }
+    }
+
+    @Test fun `leere Unterschrift wird abgelehnt`() {
+        val blank = java.awt.image.BufferedImage(600, 220, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(blank, "png", it) }.toByteArray()
+        val url = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(png)
+        assertFailsWith<UserError> { Images.signature(url) }
+        assertFailsWith<UserError> { Images.signature("data:text/html;base64,AAAA") }
+    }
+
+    @Test fun `Nasen sind gueltiges SVG`() {
+        (1..Images.NOSES).forEach { n ->
+            val svg = Images.noseSvg(n)
+            javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(svg.byteInputStream())
+        }
+    }
+}
