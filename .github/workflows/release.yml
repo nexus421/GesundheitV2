@@ -1,0 +1,53 @@
+name: Release
+
+# Läuft, wenn auf GitHub ein Release veröffentlicht wird. Der Tag muss zur Version in build.gradle.kts passen
+# (Tag v0.1.0 braucht version = "0.1.0"), sonst bricht der Lauf ab und hängt nichts an. Dann laufen alle Tests,
+# das Fat-JAR wird gebaut, geprüft, einmal gestartet und zusammen mit seiner SHA-256-Summe an das Release gehängt.
+on:
+  release:
+    types: [ published ]
+
+permissions:
+  contents: write
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tag gegen Version prüfen
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' build.gradle.kts)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu v$version aus build.gradle.kts"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - run: ./gradlew build
+
+      - name: Service-Dateien im Fat-JAR prüfen
+        run: |
+          test "$(unzip -p build/libs/nieserverwaltung.jar META-INF/services/java.sql.Driver)" = "org.sqlite.JDBC"
+          test "$(unzip -p build/libs/nieserverwaltung.jar META-INF/services/org.slf4j.spi.SLF4JServiceProvider)" = "ch.qos.logback.classic.spi.LogbackServiceProvider"
+
+      - name: Version im JAR prüfen
+        run: test "$(java -jar build/libs/nieserverwaltung.jar --version 2>/dev/null)" = "Nieserverwaltung ${GITHUB_REF_NAME#v}"
+
+      - name: Fat-JAR starten (Rauchtest)
+        run: .github/smoke-test.sh build/libs/nieserverwaltung.jar
+
+      - name: nieserverwaltung.jar und Prüfsumme an das Release hängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/libs
+          sha256sum nieserverwaltung.jar > nieserverwaltung.jar.sha256
+          gh release upload "$GITHUB_REF_NAME" nieserverwaltung.jar nieserverwaltung.jar.sha256 --clobber --repo "$GITHUB_REPOSITORY"

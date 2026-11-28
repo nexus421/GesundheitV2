@@ -1,0 +1,15 @@
+# Hält die Actions in .github/workflows aktuell. Sie sind auf Commit-Hashes festgelegt, Dependabot ersetzt Hash und
+# Versionskommentar dahinter. Höchstens ein Pull Request pro Woche für alle zusammen. Auf Hashes festgelegte Actions
+# bekommen keine Dependabot-Warnungen, diese Pull Requests sind der einzige Weg, wie Korrekturen ankommen.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Die Zuweisung lässt GitHub eine Benachrichtigung schicken, auch ohne das Repository zu beobachten.
+    assignees:
+      - nexus421
+    groups:
+      actions:
+        patterns: [ "*" ]
