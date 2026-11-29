@@ -9,6 +9,16 @@
         "--quiet"
       ],
       "port": 8085
+    },
+    {
+      "name": "nieserverwaltung-frisch",
+      "runtimeExecutable": "./gradlew",
+      "runtimeArgs": [
+        "devRun",
+        "--quiet",
+        "--args=--port 8086 --host 127.0.0.1 --data-dir dev-data/frisch"
+      ],
+      "port": 8086
     }
   ]
 }

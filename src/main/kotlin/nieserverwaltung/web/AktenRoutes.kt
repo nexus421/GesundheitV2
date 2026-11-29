@@ -9,6 +9,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.a
+import kotlinx.html.article
 import kotlinx.html.button
 import kotlinx.html.details
 import kotlinx.html.div
@@ -122,7 +123,10 @@ private data class FormState(val open: String?, val error: String?, val values: 
 
 private fun kotlinx.html.HTML.aktenPage(app: App, s: SessionInfo, state: FormState) =
     page(app, "Akten", s, Tab.AKTEN, sse = true) {
-        pageTitle("Akten", "Anträge, Abstimmungen, Urteile")
+        div("titel-zeile") {
+            pageTitle("Akten")
+            a("#neu", classes = "knopf haupt") { icon("plus"); +" Antrag stellen" }
+        }
         div("spalten") {
             div("hauptspalte") {
                 div {
@@ -160,58 +164,127 @@ private fun FlowContent.formError(state: FormState, formId: String) {
     }
 }
 
-private fun FlowContent.requestHeadline(r: RequestView) {
-    span("klein") { +r.caseNo; +" · "; para(r.kind.paragraph) }
-    h3 {
-        +r.kind.title
-        r.target?.let { +": ${it.name}" }
-        r.ruleTitle?.let { +": $it" }
+/** Kurzer Titel eines Antrags, z. B. „Einspruch: Nieser von Kim“ oder „Neue Regel: Kaffeeküche“. */
+fun shortTitle(r: RequestView): String = when (r.kind) {
+    RequestKind.OBJECTION -> "Einspruch: Nieser von ${r.target?.name ?: "?"}"
+    RequestKind.TISSUE -> "Taschentuch: ${r.target?.name ?: "?"}"
+    RequestKind.SABOTAGE -> "Sabotage-Anzeige: ${r.target?.name ?: "?"}"
+    RequestKind.FRAUD -> "Betrugs-Anzeige: ${r.target?.name ?: "?"}"
+    RequestKind.RULE -> "Neue Regel: ${r.ruleTitle ?: "?"}"
+}
+
+/** Restzeit als kurzes Etikett: „noch 40 Min“, „bis heute 17:00“, „bis morgen 12:00“, „noch 14 Tage“. */
+fun remaining(app: App, deadline: java.time.Instant): String {
+    val now = app.clock.instant()
+    val zone = app.zone()
+    val minutes = java.time.Duration.between(now, deadline).toMinutes()
+    if (minutes < 0) return "Frist abgelaufen"
+    if (minutes < 60) return "noch $minutes Min"
+    val today = java.time.LocalDate.ofInstant(now, zone)
+    val day = java.time.LocalDate.ofInstant(deadline, zone)
+    val time = TIME.format(deadline.atZone(zone))
+    return when (day) {
+        today -> "bis heute $time"
+        today.plusDays(1) -> "bis morgen $time"
+        else -> "noch ${java.time.temporal.ChronoUnit.DAYS.between(today, day)} Tage"
     }
 }
 
-private fun FlowContent.requestDetails(app: App, r: RequestView) {
+private fun FlowContent.requestMeta(r: RequestView) {
+    span("akte-meta") {
+        +"${r.caseNo} · "
+        para(r.kind.paragraph)
+        +(if (r.kind.unanimous) " · einstimmig" else " · Mehrheit")
+        +" · von ${r.createdBy.name}"
+    }
+}
+
+/** Inhalt des Antrags (Nieser, Regeltext, Ausschluss) und die Begründung. */
+private fun FlowContent.requestContent(app: App, r: RequestView) {
     val zone = app.zone()
     r.sneeze?.let { sn ->
-        p("klein") { +("Nieser ${sn.caseNo} von ${sn.sneezer} um ${TIME.format(sn.time.atZone(zone))}" + if (sn.weight == 2) " (Doppelnieser)" else "") }
+        p("akte-inhalt") { +("Nieser ${sn.caseNo} von ${sn.sneezer} um ${TIME.format(sn.time.atZone(zone))}" + if (sn.weight == 2) " (Doppelnieser)" else "") }
     }
-    r.exclusionDays?.let { p("klein") { +"Beantragter Ausschluss: $it ${if (it == 1) "Tag" else "Tage"} ab ${r.day}" } }
-    r.ruleText?.let { t -> p("regeltext") { +t } }
-    p { +"„${r.reason}“ " ; span("klein") { +"(${r.createdBy.name})" } }
+    r.exclusionDays?.let { p("akte-inhalt") { +"Beantragter Ausschluss: $it ${if (it == 1) "Tag" else "Tage"} ab ${r.day}" } }
+    r.ruleText?.let { t -> p("akte-inhalt regeltext") { +t } }
+    p("begruendung") { +"„${r.reason}“" }
 }
 
-/** Offene Anträge mit Stimmabgabe. Wer noch nicht abgestimmt hat, ist sichtbar (§13.5). */
+/** Fortschritt der Abstimmung: Mini-Avatare und „x von n abgestimmt“, wer fehlt, steht dabei (§13.5). */
+private fun FlowContent.voteProgress(r: RequestView, s: SessionInfo) {
+    div("fortschritt") {
+        div("avatar-stapel") {
+            attributes["aria-hidden"] = "true"
+            r.voters.sortedBy { if (it.id in r.votes) 0 else 1 }.forEach { v ->
+                span(if (v.id in r.votes) "stapel-person abgestimmt" else "stapel-person") {
+                    attributes["title"] = v.name + if (v.id in r.votes) ": hat abgestimmt" else ": ausstehend"
+                    avatar(v, 28)
+                }
+            }
+        }
+        span {
+            strong { +"${r.tally.cast} von ${r.voters.size}" }
+            +" abgestimmt"
+            val missing = r.pending.map { if (it.id == s.user.id) "Sie" else it.name }
+            if (r.status == Decision.OPEN && missing.isNotEmpty()) span("klein") { +" · fehlt noch: ${missing.joinToString()}" }
+        }
+    }
+}
+
+private fun myStatus(r: RequestView, s: SessionInfo) = when {
+    r.target?.id == s.user.id -> "Sie sind betroffen und stimmen nicht mit (§13.1)"
+    r.voters.none { it.id == s.user.id } -> "Sie waren beim Stellen noch nicht stimmberechtigt"
+    else -> "Ihre Stimme ist verbucht"
+}
+
+/**
+ * Offene Anträge, getrennt nach Handlungsbedarf: oben als volle Karte, wo die eigene Stimme fehlt,
+ * darunter als aufklappbare Zeile alles, was ohne einen selbst weiterläuft.
+ */
 private fun FlowContent.openSection(app: App, s: SessionInfo) {
     val open = app.requests.open()
-    val zone = app.zone()
-    section("tafel") {
-        h2 { +"Offene Anträge" }
-        if (open.isEmpty()) {
-            p("klein") { +"Keine offenen Anträge. Die Kanzlei ruht." }
-            return@section
+    val mine = open.filter { it.canVote(s.user) }
+    val rest = open.filterNot { it.canVote(s.user) }
+    section("akten-gruppe") {
+        h2("gruppe-titel") {
+            +"Wartet auf Ihre Stimme"
+            if (mine.isNotEmpty()) span("zaehler-pille") { +mine.size.toString() }
         }
-        open.forEach { r ->
-            div("akte") {
+        if (mine.isEmpty()) p("klein") { +(if (open.isEmpty()) "Keine offenen Anträge. Die Kanzlei ruht." else "Nichts zu tun. Ihre Stimmen sind abgegeben.") }
+        mine.forEach { r ->
+            article("akte-karte") {
                 id = "a${r.id}"
-                requestHeadline(r)
-                requestDetails(app, r)
-                p("klein") {
-                    +"Frist: ${DATETIME_DE.format(r.deadline.atZone(zone))} · "
-                    +(if (r.kind.unanimous) "einstimmig, alle Stimmberechtigten" else "einfache Mehrheit, mindestens 2 Stimmen")
-                }
-                ul("stimmen") {
-                    r.voters.forEach { v ->
-                        li(if (v.id in r.votes) "abgegeben" else "ausstehend") {
-                            avatar(v, 24)
-                            +" ${v.name} "
-                            span("klein") { +(if (v.id in r.votes) "hat abgestimmt" else "ausstehend") }
-                        }
+                div("akte-kopf") {
+                    div {
+                        h3 { +shortTitle(r) }
+                        requestMeta(r)
                     }
+                    span("frist-pille") { +remaining(app, r.deadline) }
                 }
-                when {
-                    r.canVote(s.user) -> voteForms(s, r)
-                    r.target?.id == s.user.id -> p("klein") { +"Sie sind betroffen und stimmen nicht mit (§13.1)." }
-                    r.voters.none { it.id == s.user.id } -> p("klein") { +"Sie waren beim Stellen des Antrags noch nicht stimmberechtigt (§13)." }
-                    else -> p("klein") { +"Ihre Stimme ist verbucht." }
+                requestContent(app, r)
+                voteProgress(r, s)
+                voteForms(s, r)
+            }
+        }
+    }
+    if (rest.isNotEmpty()) {
+        section("akten-gruppe") {
+            h2("gruppe-titel leise") { +"Läuft noch" }
+            rest.forEach { r ->
+                details("akte-zeile") {
+                    id = "a${r.id}"
+                    summary {
+                        span("zeile-text") {
+                            strong { +shortTitle(r) }
+                            span("klein") { +"${r.tally.cast} von ${r.voters.size} abgestimmt · ${myStatus(r, s)}" }
+                        }
+                        span("frist-text") { +remaining(app, r.deadline) }
+                    }
+                    div("zeile-inhalt") {
+                        requestMeta(r)
+                        requestContent(app, r)
+                        voteProgress(r, s)
+                    }
                 }
             }
         }
@@ -228,7 +301,7 @@ private fun FlowContent.voteForms(s: SessionInfo, r: RequestView) {
                 button(type = ButtonType.button, classes = "knopf haupt schwur") {
                     attributes["data-schwur"] = ""
                     span("ring") {}
-                    span("text") { +"Ja, ich unterschreibe (halten)" }
+                    span("text") { +"Ja, unterschreiben (halten)" }
                 }
                 p("schwur-meldung klein") { attributes["aria-live"] = "polite" }
             } else {
@@ -243,30 +316,37 @@ private fun FlowContent.voteForms(s: SessionInfo, r: RequestView) {
     }
 }
 
-/** Urteile, neueste zuerst, mit allen Stimmen (SPEC 6.2). */
+/** Urteile, neueste zuerst, als kompakte Zeilen. Aufgeklappt mit allen Stimmen (SPEC 6.2). */
 private fun FlowContent.verdictSection(app: App) {
     val closed = app.requests.closed(30)
-    section("tafel") {
+    section("tafel urteile") {
         h2 { +"Urteile" }
         if (closed.isEmpty()) {
             p("klein") { +"Noch keine Urteile." }
             return@section
         }
         closed.forEach { r ->
-            div("akte urteil") {
+            details("urteil-zeile") {
                 id = "a${r.id}"
-                if (r.status == Decision.ACCEPTED) stamp("STATTGEGEBEN") else stamp("ABGELEHNT", "abgelehnt")
-                requestHeadline(r)
-                requestDetails(app, r)
                 val t = r.tally
-                p("klein") {
-                    +"Ja ${t.yes} · Nein ${t.no}"
-                    val stimmen = r.voters.filter { it.id in r.votes }.joinToString { v -> "${v.name} (${if (r.votes[v.id] == true) "Ja" else "Nein"})" }
-                    if (stimmen.isNotEmpty()) +" · $stimmen"
-                    if (r.kind == RequestKind.OBJECTION && r.status == Decision.REJECTED) +" · Der Nieser zählt (§13.3)."
+                summary {
+                    span("zeile-text") {
+                        strong { +shortTitle(r) }
+                        span("klein") { +"Ja ${t.yes} · Nein ${t.no}" }
+                    }
+                    if (r.status == Decision.ACCEPTED) stamp("STATTGEGEBEN", "klein") else stamp("ABGELEHNT", "klein abgelehnt")
                 }
-                if (r.isClose && r.kind != RequestKind.RULE) {
-                    a("/akten?neu=regel&regel=Klarstellung+zu+${r.caseNo}#neu-regel", classes = "mehr") { +"Knappes Urteil. Daraus eine Regel machen?" }
+                div("zeile-inhalt") {
+                    requestMeta(r)
+                    requestContent(app, r)
+                    p("klein") {
+                        val stimmen = r.voters.filter { it.id in r.votes }.joinToString { v -> "${v.name} (${if (r.votes[v.id] == true) "Ja" else "Nein"})" }
+                        +(if (stimmen.isNotEmpty()) stimmen else "Keine Stimmen")
+                        if (r.kind == RequestKind.OBJECTION && r.status == Decision.REJECTED) +" · Der Nieser zählt (§13.3)."
+                    }
+                    if (r.isClose && r.kind != RequestKind.RULE) {
+                        a("/akten?neu=regel&regel=Klarstellung+zu+${r.caseNo}#neu-regel", classes = "mehr") { +"Knappes Urteil. Daraus eine Regel machen?" }
+                    }
                 }
             }
         }
@@ -304,9 +384,10 @@ private fun FlowContent.personSelect(app: App, s: SessionInfo, label: String, in
 
 /** Neue Anträge (SPEC 6.1). Einspruch steht beim Protokoll. */
 private fun FlowContent.newRequestSection(app: App, s: SessionInfo, state: FormState) {
-    section("tafel") {
+    details("tafel antraege") {
         id = "neu"
-        h2 { +"Antrag stellen" }
+        if (state.open != null && !state.open.startsWith("einspruch-")) open = true
+        summary { h2 { +"Antrag stellen" } }
         p("klein") { +"Anträge zu heute laufen bis 12 Uhr morgen (§13.5). Einspruch gegen einen Nieser: im Protokoll darunter." }
         details("antrag") {
             id = "neu-taschentuch"

@@ -61,6 +61,13 @@ fünfte Tagessieg im Jahr bringt das Abzeichen „Nieser der Woche“, jede vier
 Unter Akten stehen offene Anträge, das Protokoll des Tages und die Urteile. Offene Anträge erscheinen auch oben auf
 Heute.
 
+- Oben stehen als Karten nur die Anträge, die auf die eigene Stimme warten, mit Frist, Fortschritt und den Knöpfen Ja
+  und Nein.
+- Darunter folgen unter „Läuft noch“ die übrigen offenen Anträge als Zeilen. Ein Tipp klappt die Einzelheiten auf.
+- Neue Anträge stellt man über den Knopf „Antrag stellen“ neben der Überschrift. Ein Einspruch gegen einen Nieser
+  steht im Protokoll beim jeweiligen Nieser.
+- Urteile stehen als kurze Zeilen mit Stempel. Aufgeklappt zeigen sie alle Stimmen.
+
 | Antrag | Wer stellt | Entscheidung | Folge |
 |---|---|---|---|
 | Einspruch gegen einen Nieser (§4.3) | alle, im Protokoll beim Nieser | Mehrheit, Gleichstand: der Nieser zählt | Nieser gestrichen, ein Joker kommt zurück |

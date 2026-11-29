@@ -263,12 +263,10 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
                     openRequests.forEach { r ->
                         a("/akten#a${r.id}", classes = if (r.canVote(s.user)) "abstimmung offen-fuer-mich" else "abstimmung") {
                             span("klein") { +r.caseNo }
-                            span("gross") {
-                                +(r.kind.title + (r.target?.let { ": ${it.name}" } ?: "") + (r.ruleTitle?.let { ": $it" } ?: ""))
-                            }
+                            span("gross") { +shortTitle(r) }
                             span("klein") {
                                 +((if (r.canVote(s.user)) "Ihre Stimme fehlt · " else "") +
-                                    "${r.pending.size} ausstehend · bis ${DATETIME_DE.format(r.deadline.atZone(zone))}")
+                                    "${r.tally.cast} von ${r.voters.size} abgestimmt · ${remaining(app, r.deadline)}")
                             }
                         }
                     }

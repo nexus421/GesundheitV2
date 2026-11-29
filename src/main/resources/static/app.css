@@ -371,3 +371,58 @@ th { font: 700 15px var(--schmal); text-transform: uppercase; color: var(--leise
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Akten, aufgeräumt ---------- */
+.titel-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+.titel-zeile .seitenkopf { margin: 0; }
+.titel-zeile .knopf { margin: 0; }
+.akten-gruppe { display: flex; flex-direction: column; gap: 10px; }
+.gruppe-titel { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.35rem; }
+.gruppe-titel.leise { color: var(--leise); }
+.zaehler-pille { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--gelb); color: var(--schwarz); font: 800 16px var(--schmal); }
+.akte-karte { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border-radius: 16px; background: var(--tafel); border: 3px solid var(--gelb); scroll-margin-top: 120px; }
+.akte-kopf { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.akte-kopf h3 { margin: 0 0 2px; font-size: 1.45rem; }
+.akte-meta { display: block; font-size: 0.85rem; color: var(--leise); }
+.frist-pille { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--tafel-hell); font: 700 15px var(--schmal); text-transform: uppercase; }
+.akte-inhalt { margin: 0; }
+.akte-inhalt.regeltext { background: var(--papier); color: var(--schwarz); padding: 12px 14px; border-radius: 10px; font-size: 1.05rem; line-height: 1.45; }
+.begruendung { margin: 0; color: var(--leise); }
+.fortschritt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.avatar-stapel { display: flex; }
+.stapel-person { margin-left: -8px; display: flex; }
+.stapel-person:first-child { margin-left: 0; }
+.stapel-person .avatar { width: 28px; height: 28px; border: 2px solid var(--tafel); filter: grayscale(1); opacity: 0.45; }
+.stapel-person.abgestimmt .avatar { filter: none; opacity: 1; border-color: var(--gelb); }
+.akte-karte .aktionen.abstimmen { margin-top: 0; }
+
+details.akte-zeile, details.urteil-zeile { border-radius: 12px; background: var(--tafel); scroll-margin-top: 120px; }
+details.akte-zeile > summary, details.urteil-zeile > summary, details.antraege > summary {
+  list-style: none; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; cursor: pointer;
+}
+details.akte-zeile > summary::-webkit-details-marker, details.urteil-zeile > summary::-webkit-details-marker, details.antraege > summary::-webkit-details-marker { display: none; }
+details.akte-zeile > summary::after, details.urteil-zeile > summary::after, details.antraege > summary::after {
+  content: ""; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: url(icons/pfeil.svg) center / contain no-repeat; mask: url(icons/pfeil.svg) center / contain no-repeat; transition: transform 0.15s;
+}
+details[open].akte-zeile > summary::after, details[open].urteil-zeile > summary::after, details[open].antraege > summary::after { transform: rotate(180deg); }
+.zeile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.zeile-text strong { font: 700 18px/1.1 var(--schmal); text-transform: uppercase; }
+.frist-text { flex: none; font: 700 15px var(--schmal); text-transform: uppercase; color: var(--leise); }
+.zeile-inhalt { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 14px; }
+.urteile details.urteil-zeile { background: transparent; border-radius: 0; border-bottom: 1px solid var(--linie); }
+.urteile details.urteil-zeile:last-child { border-bottom: 0; }
+.urteile details.urteil-zeile > summary { padding: 8px 0; min-height: 48px; }
+.urteile .zeile-inhalt { padding: 0 0 12px; }
+.stempel.klein { font-size: 13px; padding: 0 6px; border-width: 2px; }
+details.antraege { padding: 0; }
+details.antraege > summary { padding: 14px 16px; }
+details.antraege > summary h2 { margin: 0; flex: 1; }
+details.antraege[open] { padding-bottom: 12px; }
+details.antraege > :not(summary) { margin-left: 16px; margin-right: 16px; }
+.akten-gruppe + .akten-gruppe { margin-top: 10px; }
+@media (max-width: 899px) {
+  .akte-karte .aktionen.abstimmen { flex-wrap: nowrap; }
+  .akte-karte .aktionen.abstimmen form:first-child { flex: 1; min-width: 0; }
+  .akte-karte .aktionen.abstimmen form:first-child .knopf { width: 100%; }
+  .akte-karte .aktionen.abstimmen .knopf.schwur { font-size: 16px; padding: 0 10px; }
+}
