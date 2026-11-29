@@ -63,6 +63,15 @@ ausführen:
 ./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <prüfsumme>
 ```
 
+Die Prüfung gilt auch für das Plugin, mit dem die CI auf `master` den Abhängigkeitsgraphen an GitHub meldet. Bringt
+ein Dependabot-Update von `gradle/actions` eine neue Plugin-Version, bricht erst der Build auf `master` ab (Pull
+Requests erzeugen keinen Graphen). Dann die Version aus dem Log in
+[abhaengigkeitsgraph.init.gradle](../gradle/abhaengigkeitsgraph.init.gradle) eintragen und die Prüfsummen schreiben:
+
+```bash
+./gradlew -I gradle/abhaengigkeitsgraph.init.gradle --write-verification-metadata sha256 help
+```
+
 Nach Änderungen an Abhängigkeiten oder der Shadow-Konfiguration die zusammengeführten Service-Dateien prüfen (die CI
 tut das auch):
 
