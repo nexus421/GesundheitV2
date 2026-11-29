@@ -29,8 +29,9 @@ JUnit überspringt Testmethoden, die nicht `Unit` liefern.
 
 - Corretto 25, Kotlin 2.4.21, Gradle 9.9.3, Ktor 3.6.2 (CIO), Exposed 1.6.1, Shadow 9.6.1. Versionen in
   `gradle/libs.versions.toml`, immer die neueste stabile, nur aus Maven Central und dem Gradle Plugin Portal.
-- `gradle/verification-metadata.xml` hält alle Prüfsummen. Nach jeder Versionsänderung
-  `./gradlew --write-verification-metadata sha256 build` und den Diff prüfen.
+- `gradle/verification-metadata.xml` hält alle Prüfsummen. Nach jeder Versionsänderung neu schreiben, und zwar mit
+  leerem Gradle-Cache (Befehl in docs/entwicklung.md, „Abhängigkeiten aktualisieren“), dann den Diff prüfen. Mit
+  gefülltem Cache fehlen Einträge, die erst die CI bemerkt.
 - Kein Docker, kein npm, kein CDN. htmx, Barlow und Comic Neue liegen eingecheckt unter `static/vendor` (siehe `VENDOR.md`).
 - Neue Bibliotheken in `src/main/resources/licenses/DRITTANBIETER.txt` und `docs/lizenzen.md` eintragen.
 - `BuildConfig` (Version) wird bei jedem Build unter `build/` erzeugt, nie einchecken.

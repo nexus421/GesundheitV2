@@ -49,10 +49,12 @@ nur aus Maven Central, Plugins nur aus dem Gradle Plugin Portal (`settings.gradl
 ist mit SHA-256 in [gradle/verification-metadata.xml](../gradle/verification-metadata.xml) festgehalten. Eine
 abweichende Prüfsumme bricht den Build ab. Quellen- und Javadoc-JARs sind ausgenommen, die lädt nur die IDE.
 
-Nach einer Versionsänderung die Prüfsummen neu schreiben und den Diff ansehen:
+Nach einer Versionsänderung die Prüfsummen neu schreiben und den Diff ansehen. Das geht mit einem leeren Gradle-Cache
+wie auf dem CI-Runner. Ein gefüllter Cache überspringt Metadaten (etwa BOMs), die die CI dann doch lädt und ohne
+Prüfsumme ablehnt. Das Init-Skript nimmt das Plugin für den Abhängigkeitsgraphen mit (siehe unten):
 
 ```bash
-./gradlew --write-verification-metadata sha256 build
+GRADLE_USER_HOME=$(mktemp -d) ./gradlew --no-configuration-cache --no-daemon --write-verification-metadata sha256 -I gradle/abhaengigkeitsgraph.init.gradle build
 ```
 
 Immer die neueste stabile Version nehmen, keine Alpha, Beta, RC oder Milestone (SPEC 10). Ein Gradle-Update braucht
@@ -66,11 +68,8 @@ ausführen:
 Die Prüfung gilt auch für das Plugin, mit dem die CI auf `master` den Abhängigkeitsgraphen an GitHub meldet. Bringt
 ein Dependabot-Update von `gradle/actions` eine neue Plugin-Version, bricht erst der Build auf `master` ab (Pull
 Requests erzeugen keinen Graphen). Dann die Version aus dem Log in
-[abhaengigkeitsgraph.init.gradle](../gradle/abhaengigkeitsgraph.init.gradle) eintragen und die Prüfsummen schreiben:
-
-```bash
-./gradlew -I gradle/abhaengigkeitsgraph.init.gradle --write-verification-metadata sha256 help
-```
+[abhaengigkeitsgraph.init.gradle](../gradle/abhaengigkeitsgraph.init.gradle) eintragen und die Prüfsummen wie
+oben neu schreiben.
 
 Nach Änderungen an Abhängigkeiten oder der Shadow-Konfiguration die zusammengeführten Service-Dateien prüfen (die CI
 tut das auch):
