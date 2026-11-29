@@ -42,7 +42,8 @@ je nach Arbeitsorten nach der passenden Aussage:
 | Büro X          | Home-Office                     | „Im Call dabei oder Beweisvideo gesehen“                                   |
 
 Wer sich selbst meldet, wartet auf einen Zeugen: der Nieser steht bei allen anderen oben mit dem Knopf
-„Gesundheit!“. Bestätigen geht bis Mitternacht, danach verfällt er.
+„Gesundheit!“. Bestätigen geht bis Mitternacht, danach verfällt er. Die Karte zeigt den Arbeitsort beim Melden. Nach
+ihm richtet sich die Zeugenfrage, auch wenn die Person inzwischen den Ort gewechselt hat.
 
 Die App prüft weder die 3-Sekunden-Regel noch die Arbeitszeit (§3.4, §3.5). Dafür gibt es §1 und den Einspruch.
 

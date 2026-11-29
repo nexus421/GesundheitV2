@@ -240,7 +240,7 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
                     avatar(pend.sneezer, 48)
                     div("wartet-text") {
                         span("gross") { +("${pend.sneezer.name} hat geniest" + if (pend.weight == 2) " (doppelt)" else "") }
-                        span("klein") { +"${TIME.format(pend.createdAt.atZone(zone))} · ${pend.caseNo} · wartet auf einen Zeugen " ; para("3.3") }
+                        span("klein") { +"${TIME.format(pend.createdAt.atZone(zone))} · ${pend.caseNo} · ${pend.place} · wartet auf einen Zeugen " ; para("3.3") }
                     }
                     button(type = ButtonType.button, classes = "knopf haupt gross") {
                         attributes.hx {
@@ -254,7 +254,7 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
             view.pending.filter { it.sneezer.id == s.user.id }.forEach { pend ->
                 div("wartet eigen") {
                     icon("uhr")
-                    span("wartet-text") { +"Ihr Nieser ${pend.caseNo} von ${TIME.format(pend.createdAt.atZone(zone))} wartet auf einen Zeugen." }
+                    span("wartet-text") { +"Ihr Nieser ${pend.caseNo} von ${TIME.format(pend.createdAt.atZone(zone))} (${pend.place}) wartet auf einen Zeugen." }
                 }
             }
             // Offene Abstimmungen

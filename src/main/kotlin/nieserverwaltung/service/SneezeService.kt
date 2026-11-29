@@ -63,7 +63,8 @@ data class Tile(
     val pending: Int,
 )
 
-data class PendingSneeze(val id: Int, val caseNo: String, val sneezer: User, val createdAt: Instant, val weight: Int)
+/** Unbestätigter Nieser. [place] ist der Arbeitsort beim Melden, nach ihm richtet sich die Zeugenfrage (SPEC 5.3). */
+data class PendingSneeze(val id: Int, val caseNo: String, val sneezer: User, val createdAt: Instant, val weight: Int, val place: String)
 
 data class ProtocolEntry(
     val id: Int,
@@ -269,6 +270,7 @@ class SneezeService(private val app: App) {
                     PendingSneeze(
                         it[Sneezes.id], caseNo(it[Sneezes.caseYear], it[Sneezes.caseSeq]), byId.getValue(it[Sneezes.userId]),
                         Instant.ofEpochMilli(it[Sneezes.createdAt]), it[Sneezes.weight],
+                        places.short(it[Sneezes.sneezerOfficeId], it[Sneezes.sneezerHome]),
                     )
                 }
             val protocol = rows.map {
