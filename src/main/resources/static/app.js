@@ -91,6 +91,25 @@
     img.src = b.dataset.png;
   });
 
+  // ---------- Sprungziele: zugeklappte Bereiche öffnen ----------
+  // Ein Link wie /akten#neu-regel zeigt auf einen <details>-Bereich. Ohne Öffnen bliebe das Formular unsichtbar.
+  function revealHash() {
+    // Fehler in einem Formular (Seite kommt ohne Anker zurück): dorthin springen.
+    const formError = document.querySelector('details[open] .hinweis.fehler');
+    if (formError) { formError.scrollIntoView({ block: 'center' }); return; }
+    if (!location.hash) return;
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!target) return;
+    for (let el = target; el; el = el.parentElement) {
+      if (el.tagName === 'DETAILS') el.open = true;
+    }
+    target.scrollIntoView({ block: 'start' });
+    const first = target.querySelector('input:not([type=hidden]), select, textarea');
+    if (first && target.tagName === 'DETAILS') first.focus({ preventScroll: true });
+  }
+  document.addEventListener('DOMContentLoaded', revealHash);
+  window.addEventListener('hashchange', revealHash);
+
   // ---------- Live-Aktualisierung per SSE ----------
   document.addEventListener('DOMContentLoaded', () => {
     const url = document.body.dataset.sse;

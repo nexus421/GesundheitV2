@@ -60,7 +60,7 @@ fun Route.rulesRoutes(app: App) {
                         section("tafel") {
                             h2 { +"Neue Regel" }
                             p("klein") { +"Neue Regeln werden als eigene Paragraphen ab §14 angehängt (§9, §11.5). Einstimmig, 14 Tage." }
-                            a("/akten#neu-regel", classes = "knopf haupt") { +"Regel beantragen" }
+                            a("/akten?neu=regel#neu-regel", classes = "knopf haupt") { +"Regel beantragen" }
                         }
                         section("tafel") {
                             h2 { +"Fassungen" }

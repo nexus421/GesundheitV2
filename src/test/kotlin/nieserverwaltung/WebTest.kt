@@ -128,6 +128,27 @@ class WebTest {
         assertEquals(HttpStatusCode.Forbidden, ohne.status)
     }
 
+    @Test fun `Regelformular oeffnet per Link, Fehler bleibt am Formular mit Eingaben`() = testApplication {
+        setup()
+        val (cookie, csrf) = loginKim()
+        val client = createClient { followRedirects = false }
+        val page = client.get("/akten?neu=regel") { header(HttpHeaders.Cookie, cookie) }.bodyAsText()
+        assertTrue(Regex("""<details class="antrag" id="neu-regel" open""").containsMatchIn(page), "Regelformular aufgeklappt")
+        val r = client.submitForm(
+            "/akten/antrag",
+            parameters {
+                append("_csrf", csrf); append("art", "RULE"); append("titel", "Ewig")
+                append("text", "Paragraph §9 wird gestrichen."); append("begruendung", "Weil.")
+            },
+        ) { header(HttpHeaders.Cookie, cookie); header(HttpHeaders.Origin, "http://localhost") }
+        assertEquals(HttpStatusCode.OK, r.status)
+        val body = r.bodyAsText()
+        assertTrue(body.contains("für alle Ewigkeit in Stein gemeißelt"))
+        assertTrue(body.contains("Paragraph §9 wird gestrichen."), "Regeltext bleibt erhalten")
+        assertTrue(Regex("""id="neu-regel" open""").containsMatchIn(body))
+        assertEquals(0, f.app.requests.open().size)
+    }
+
     @Test fun `Verwaltung nur fuer die Amtsleitung`() = testApplication {
         setup()
         val (cookie, _) = loginKim()

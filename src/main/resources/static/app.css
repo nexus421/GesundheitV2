@@ -43,6 +43,7 @@ p { margin: 8px 0; }
 .fragment { display: contents; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
+[id] { scroll-margin-top: 120px; }
 
 /* Symbole (Masken aus static/icons, Farbe = Textfarbe) */
 .icon { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; flex: none; }
@@ -286,6 +287,11 @@ canvas.unterschrift { width: 100%; height: auto; aspect-ratio: 600 / 220; backgr
 .knopf.schwur .ring { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--fortschritt) * 100%); background: rgba(0, 0, 0, 0.22); }
 .knopf.schwur .text { position: relative; }
 .schwur-meldung { min-height: 1.4em; font-weight: 700; color: var(--rot-hell); text-align: center; }
+/* Abstimmen: Ja (Schwur-Knopf) und Nein gleich hoch nebeneinander, Hinweis darunter */
+.aktionen.abstimmen { align-items: flex-start; }
+.aktionen.abstimmen .knopf { min-height: 48px; margin: 0; }
+.aktionen.abstimmen .knopf.schwur { width: auto; font-size: 17px; }
+.aktionen.abstimmen .schwur-meldung { margin: 4px 0 0; text-align: left; min-height: 0; }
 
 /* ---------- Dienstausweis ---------- */
 .ausweis-karte { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border: 4px solid var(--schwarz); border-radius: 18px; padding: 16px; background: var(--gelb); color: var(--schwarz); box-shadow: 0 0 0 3px var(--gelb); }

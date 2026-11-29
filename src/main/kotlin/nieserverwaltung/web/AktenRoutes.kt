@@ -43,38 +43,12 @@ import nieserverwaltung.service.SessionInfo
 fun Route.aktenRoutes(app: App) {
     get("/akten") {
         val s = require(app, Stage.PLAYER) ?: return@get
-        val prefillRule = call.request.queryParameters["regel"]?.take(80)
-        call.html {
-            page(app, "Akten", s, Tab.AKTEN, sse = true) {
-                pageTitle("Akten", "Anträge, Abstimmungen, Urteile")
-                div("spalten") {
-                    div("hauptspalte") {
-                        div {
-                            id = "akten-offen"
-                            attributes.hx {
-                                get = "/akten/offen"
-                                trigger = "akten-geaendert from:body"
-                                swap = "innerHTML"
-                            }
-                            openSection(app, s)
-                        }
-                        newRequestSection(app, s, prefillRule)
-                        protocolSection(app, s)
-                    }
-                    div("seitenspalte") {
-                        div {
-                            id = "akten-urteile"
-                            attributes.hx {
-                                get = "/akten/urteile"
-                                trigger = "akten-geaendert from:body"
-                                swap = "innerHTML"
-                            }
-                            verdictSection(app)
-                        }
-                    }
-                }
-            }
-        }
+        val q = call.request.queryParameters
+        val prefillRule = q["regel"]?.take(80)
+        // Welches Antragsformular aufgeklappt ankommt (Links von Heute, Regelwerk und Urteilen).
+        val open = q["neu"]?.takeIf { it in FORM_IDS.values } ?: prefillRule?.let { "regel" }
+        val values = prefillRule?.let { io.ktor.http.parametersOf("titel", it) }
+        call.html { aktenPage(app, s, FormState(open, null, values)) }
     }
 
     get("/akten/offen") {
@@ -91,7 +65,6 @@ fun Route.aktenRoutes(app: App) {
         val s = require(app, Stage.PLAYER) ?: return@post
         val p = form(s) ?: return@post
         val kind = RequestKind.entries.firstOrNull { it.name == p["art"] }
-        var anchor = "neu"
         try {
             if (kind == null) throw UserError("Unbekannte Antragsart.")
             val r = app.requests.create(
@@ -104,12 +77,13 @@ fun Route.aktenRoutes(app: App) {
                 ruleTitle = p["titel"],
                 ruleText = p["text"],
             )
-            anchor = "a${r.id}"
             Flash.add(s, "Antrag ${r.caseNo} eingereicht. Die Abstimmung läuft.")
+            call.go("/akten#a${r.id}")
         } catch (e: UserError) {
-            Flash.add(s, e.message ?: "Fehler", error = true)
+            // Fehler direkt am Formular zeigen, Eingaben behalten (bis zu 2000 Zeichen Regeltext).
+            val open = if (kind == RequestKind.OBJECTION) "einspruch-${p["nieser"]}" else FORM_IDS[kind]
+            call.html { aktenPage(app, s, FormState(open, e.message ?: "Fehler", p)) }
         }
-        call.go("/akten#$anchor")
     }
 
     post("/akten/{id}/stimme") {
@@ -130,6 +104,59 @@ fun Route.aktenRoutes(app: App) {
             Flash.add(s, e.message ?: "Fehler", error = true)
         }
         call.go("/akten#a$id")
+    }
+}
+
+/** Kennung des aufgeklappten Formulars je Antragsart (Anker `#neu-…`). */
+private val FORM_IDS = mapOf(
+    RequestKind.TISSUE to "taschentuch",
+    RequestKind.SABOTAGE to "sabotage",
+    RequestKind.FRAUD to "betrug",
+    RequestKind.RULE to "regel",
+)
+
+/** Zustand der Antragsformulare: welches offen ist, Fehlermeldung, bisherige Eingaben. */
+private data class FormState(val open: String?, val error: String?, val values: io.ktor.http.Parameters?) {
+    fun value(name: String): String? = values?.get(name)
+}
+
+private fun kotlinx.html.HTML.aktenPage(app: App, s: SessionInfo, state: FormState) =
+    page(app, "Akten", s, Tab.AKTEN, sse = true) {
+        pageTitle("Akten", "Anträge, Abstimmungen, Urteile")
+        div("spalten") {
+            div("hauptspalte") {
+                div {
+                    id = "akten-offen"
+                    attributes.hx {
+                        get = "/akten/offen"
+                        trigger = "akten-geaendert from:body"
+                        swap = "innerHTML"
+                    }
+                    openSection(app, s)
+                }
+                newRequestSection(app, s, state)
+                protocolSection(app, s, state)
+            }
+            div("seitenspalte") {
+                div {
+                    id = "akten-urteile"
+                    attributes.hx {
+                        get = "/akten/urteile"
+                        trigger = "akten-geaendert from:body"
+                        swap = "innerHTML"
+                    }
+                    verdictSection(app)
+                }
+            }
+        }
+    }
+
+private fun FlowContent.formError(state: FormState, formId: String) {
+    if (state.open == formId && state.error != null) {
+        div("hinweis fehler") {
+            attributes["role"] = "alert"
+            +state.error
+        }
     }
 }
 
@@ -192,7 +219,7 @@ private fun FlowContent.openSection(app: App, s: SessionInfo) {
 }
 
 private fun FlowContent.voteForms(s: SessionInfo, r: RequestView) {
-    div("aktionen") {
+    div("aktionen abstimmen") {
         form(action = "/akten/${r.id}/stimme", method = FormMethod.post) {
             csrf(s)
             hiddenInput(name = "ja") { value = "1" }
@@ -239,14 +266,14 @@ private fun FlowContent.verdictSection(app: App) {
                     if (r.kind == RequestKind.OBJECTION && r.status == Decision.REJECTED) +" · Der Nieser zählt (§13.3)."
                 }
                 if (r.isClose && r.kind != RequestKind.RULE) {
-                    a("/akten?regel=Klarstellung+zu+${r.caseNo}#neu-regel", classes = "mehr") { +"Knappes Urteil. Daraus eine Regel machen?" }
+                    a("/akten?neu=regel&regel=Klarstellung+zu+${r.caseNo}#neu-regel", classes = "mehr") { +"Knappes Urteil. Daraus eine Regel machen?" }
                 }
             }
         }
     }
 }
 
-private fun FlowContent.reasonField() {
+private fun FlowContent.reasonField(value: String? = null) {
     label("feld") {
         +"Begründung"
         textArea(classes = "kurz") {
@@ -255,12 +282,13 @@ private fun FlowContent.reasonField() {
             attributes["minlength"] = "3"
             attributes["maxlength"] = "280"
             attributes["rows"] = "2"
+            value?.let { +it }
         }
         small { +"Höchstens 280 Zeichen." }
     }
 }
 
-private fun FlowContent.personSelect(app: App, s: SessionInfo, label: String, includeSelf: Boolean) {
+private fun FlowContent.personSelect(app: App, s: SessionInfo, label: String, includeSelf: Boolean, selectedId: String? = null) {
     label("feld") {
         +label
         select {
@@ -268,57 +296,72 @@ private fun FlowContent.personSelect(app: App, s: SessionInfo, label: String, in
             required = true
             option { value = ""; +"Bitte wählen" }
             app.accounts.players().filter { includeSelf || it.id != s.user.id }.sortedBy { it.name.lowercase() }.forEach { u: User ->
-                option { value = u.id.toString(); +u.name }
+                option { value = u.id.toString(); selected = u.id.toString() == selectedId; +u.name }
             }
         }
     }
 }
 
 /** Neue Anträge (SPEC 6.1). Einspruch steht beim Protokoll. */
-private fun FlowContent.newRequestSection(app: App, s: SessionInfo, prefillRule: String?) {
+private fun FlowContent.newRequestSection(app: App, s: SessionInfo, state: FormState) {
     section("tafel") {
         id = "neu"
         h2 { +"Antrag stellen" }
         p("klein") { +"Anträge zu heute laufen bis 12 Uhr morgen (§13.5). Einspruch gegen einen Nieser: im Protokoll darunter." }
         details("antrag") {
+            id = "neu-taschentuch"
+            if (state.open == "taschentuch") open = true
             summary { +"Taschentuch-Status " ; para("4.4") }
             form(action = "/akten/antrag", method = FormMethod.post) {
                 csrf(s)
                 hiddenInput(name = "art") { value = RequestKind.TISSUE.name }
-                personSelect(app, s, "Für wen (auch für sich selbst)", includeSelf = true)
-                reasonField()
+                formError(state, "taschentuch")
+                val mine = state.open == "taschentuch"
+                personSelect(app, s, "Für wen (auch für sich selbst)", includeSelf = true, selectedId = if (mine) state.value("person") else null)
+                reasonField(if (mine) state.value("begruendung") else null)
                 button(type = ButtonType.submit, classes = "knopf haupt") { +"Beantragen" }
             }
         }
         details("antrag") {
+            id = "neu-sabotage"
+            if (state.open == "sabotage") open = true
             summary { +"Anzeige Nies-Sabotage " ; para("5.1") }
             form(action = "/akten/antrag", method = FormMethod.post) {
                 csrf(s)
                 hiddenInput(name = "art") { value = RequestKind.SABOTAGE.name }
                 p("klein") { +"Anzeige erstatten darf nur die geschädigte Person, also Sie. Bei Annahme: Sie +1, die beschuldigte Person −1." }
-                personSelect(app, s, "Wer hat Sie am Niesen gehindert?", includeSelf = false)
-                reasonField()
+                formError(state, "sabotage")
+                val mine = state.open == "sabotage"
+                personSelect(app, s, "Wer hat Sie am Niesen gehindert?", includeSelf = false, selectedId = if (mine) state.value("person") else null)
+                reasonField(if (mine) state.value("begruendung") else null)
                 button(type = ButtonType.submit, classes = "knopf haupt") { +"Anzeige erstatten" }
             }
         }
         details("antrag") {
+            id = "neu-betrug"
+            if (state.open == "betrug") open = true
             summary { +"Anzeige Betrug " ; para("5.2") }
             form(action = "/akten/antrag", method = FormMethod.post) {
                 csrf(s)
                 hiddenInput(name = "art") { value = RequestKind.FRAUD.name }
                 p("klein") { +"Braucht die Zustimmung aller Stimmberechtigten (§13.4)." }
-                personSelect(app, s, "Beschuldigte Person", includeSelf = false)
+                formError(state, "betrug")
+                val mine = state.open == "betrug"
+                personSelect(app, s, "Beschuldigte Person", includeSelf = false, selectedId = if (mine) state.value("person") else null)
                 label("feld") {
                     +"Ausschluss (Tage, ab heute)"
-                    input(InputType.number, name = "tage") { min = "1"; max = "30"; value = "1"; required = true }
+                    input(InputType.number, name = "tage") {
+                        min = "1"; max = "30"; required = true
+                        value = (if (mine) state.value("tage") else null) ?: "1"
+                    }
                 }
-                reasonField()
+                reasonField(if (mine) state.value("begruendung") else null)
                 button(type = ButtonType.submit, classes = "knopf haupt") { +"Anzeige erstatten" }
             }
         }
         details("antrag") {
             id = "neu-regel"
-            if (prefillRule != null) open = true
+            if (state.open == "regel") open = true
             summary { +"Neue Regel " ; para("9") ; +" " ; para("11.5") }
             form(action = "/akten/antrag", method = FormMethod.post) {
                 csrf(s)
@@ -327,15 +370,25 @@ private fun FlowContent.newRequestSection(app: App, s: SessionInfo, prefillRule:
                     +"Neue Regeln werden als eigener Paragraph ab §14 angehängt und von der App nicht geprüft. "
                     +"Bestehende Paragraphen ändert nur eine neue Hauptfassung. Abstimmung 14 Tage, einstimmig, die Ja-Stimme ist die Unterschrift."
                 }
+                formError(state, "regel")
+                val mine = state.open == "regel"
                 label("feld") {
                     +"Überschrift"
-                    input(InputType.text, name = "titel") { required = true; maxLength = "80"; prefillRule?.let { value = it } }
+                    input(InputType.text, name = "titel") {
+                        required = true; minLength = "3"; maxLength = "80"
+                        if (mine) state.value("titel")?.let { value = it }
+                    }
                 }
                 label("feld") {
                     +"Regeltext"
-                    textArea { name = "text"; required = true; attributes["maxlength"] = "2000"; attributes["rows"] = "5" }
+                    textArea {
+                        name = "text"; required = true
+                        attributes["minlength"] = "10"; attributes["maxlength"] = "2000"; attributes["rows"] = "5"
+                        if (mine) state.value("text")?.let { +it }
+                    }
+                    small { +"10 bis 2000 Zeichen. §1 und §9 bleiben unantastbar." }
                 }
-                reasonField()
+                reasonField(if (mine) state.value("begruendung") else null)
                 button(type = ButtonType.submit, classes = "knopf haupt") { +"Regel beantragen" }
             }
         }
@@ -343,7 +396,7 @@ private fun FlowContent.newRequestSection(app: App, s: SessionInfo, prefillRule:
 }
 
 /** Protokoll der Nieser von heute, mit Einspruch (§4.3). */
-private fun FlowContent.protocolSection(app: App, s: SessionInfo) {
+private fun FlowContent.protocolSection(app: App, s: SessionInfo, state: FormState) {
     val view = app.sneezes.today(s.user)
     val zone = app.zone()
     val openObjections = app.requests.open().filter { it.kind == RequestKind.OBJECTION }.mapNotNull { it.sneeze?.id }.toSet()
@@ -368,12 +421,16 @@ private fun FlowContent.protocolSection(app: App, s: SessionInfo) {
                         e.status != SneezeStatus.ACTIVE -> span("status aus") { +(if (e.status == SneezeStatus.STRUCK) "gestrichen" else if (e.status == SneezeStatus.EXPIRED) "verfallen" else "storniert") }
                         e.id in openObjections -> span("status offen") { +"Einspruch läuft" }
                         else -> details("einspruch") {
+                            val formId = "einspruch-${e.id}"
+                            id = formId
+                            if (state.open == formId) open = true
                             summary { +"Einspruch" }
                             form(action = "/akten/antrag", method = FormMethod.post) {
                                 csrf(s)
                                 hiddenInput(name = "art") { value = RequestKind.OBJECTION.name }
                                 hiddenInput(name = "nieser") { value = e.id.toString() }
-                                reasonField()
+                                formError(state, formId)
+                                reasonField(if (state.open == formId) state.value("begruendung") else null)
                                 button(type = ButtonType.submit, classes = "knopf haupt") { +"Einspruch einlegen" }
                             }
                         }
