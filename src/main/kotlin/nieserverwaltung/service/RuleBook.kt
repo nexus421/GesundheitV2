@@ -9,7 +9,15 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
-data class RuleVersion(val id: Int, val version: String, val text: String, val validFrom: Long) {
+data class RuleVersion(
+    val id: Int,
+    val version: String,
+    val text: String,
+    val validFrom: Long,
+    val major: Int = 2,
+    val minor: Int = 0,
+    val requestId: Int? = null,
+) {
     val paragraphs: List<RuleParagraph> by lazy { RuleText.parse(text) }
 }
 
@@ -41,17 +49,81 @@ class RuleBook(private val app: App) {
         }
     }
 
-    fun current(): RuleVersion = app.db.read {
+    private fun toVersion(it: org.jetbrains.exposed.v1.core.ResultRow) = RuleVersion(
+        it[RuleVersions.id], it[RuleVersions.version], it[RuleVersions.textMarkdown], it[RuleVersions.validFrom],
+        it[RuleVersions.major], it[RuleVersions.minor], it[RuleVersions.createdByRequestId],
+    )
+
+    /** Aktuelle Fassung. Nur innerhalb einer Transaktion: [currentInTx]. */
+    fun current(): RuleVersion = app.db.read { currentInTx() }
+
+    internal fun currentInTx(): RuleVersion =
         RuleVersions.selectAll().orderBy(RuleVersions.major to SortOrder.DESC, RuleVersions.minor to SortOrder.DESC)
-            .limit(1).single().let {
-                RuleVersion(it[RuleVersions.id], it[RuleVersions.version], it[RuleVersions.textMarkdown], it[RuleVersions.validFrom])
+            .limit(1).single().let(::toVersion)
+
+    /** Alle Fassungen, neueste zuerst. */
+    fun versions(): List<RuleVersion> = app.db.read {
+        RuleVersions.selectAll().orderBy(RuleVersions.major to SortOrder.DESC, RuleVersions.minor to SortOrder.DESC).map(::toVersion)
+    }
+
+    fun version(v: String): RuleVersion? = app.db.read {
+        RuleVersions.selectAll().where { RuleVersions.version eq v }.singleOrNull()?.let(::toVersion)
+    }
+
+    /**
+     * Hängt eine angenommene Ehrenregel als nächsten Paragraphen (ab §14) an und legt eine neue Unterfassung an
+     * (2.0, 2.1, … 2.9, 2.10; SPEC 6.3). Nur innerhalb einer Schreib-Transaktion. Liefert die ID der neuen Fassung.
+     */
+    internal fun appendHonorRule(title: String, text: String, requestId: Int): Int {
+        val cur = currentInTx()
+        val nextNo = maxOf(14, (cur.paragraphs.mapNotNull { it.no }.maxOrNull() ?: 13) + 1)
+        // Zeilen, die wie Überschriften oder Listen aussehen, bleiben Text.
+        val body = text.lines().joinToString("\n") { line ->
+            line.trimEnd().replace(Regex("^#+\\s*"), "").replace(Regex("^(\\s*)(\\d+)\\."), "$1$2)")
+        }.replace(Regex("\n{3,}"), "\n\n")
+        val newText = cur.text.trimEnd() + "\n\n## §$nextNo ${title.trim()}\n\n" + body.trim() + "\n"
+        val minor = cur.minor + 1
+        return RuleVersions.insert {
+            it[version] = "${cur.major}.$minor"
+            it[major] = cur.major
+            it[RuleVersions.minor] = minor
+            it[textMarkdown] = newText
+            it[validFrom] = app.clock.millis()
+            it[createdByRequestId] = requestId
+        }[RuleVersions.id]
+    }
+
+    /**
+     * Muss die Person eine neue Hauptfassung unterschreiben? Ja, wenn sie vereidigt ist, aber noch keine Fassung der
+     * aktuellen Hauptversion unterschrieben hat (SPEC 4, Neue Hauptfassung).
+     */
+    fun needsResign(u: nieserverwaltung.User): Boolean {
+        if (!u.isSworn) return false
+        return app.db.read {
+            val cur = currentInTx()
+            val majors = RuleVersions.selectAll().associate { it[RuleVersions.id] to it[RuleVersions.major] }
+            Signatures.selectAll().where { Signatures.userId eq u.id }.none { majors[it[Signatures.ruleVersionId]] == cur.major }
+        }
+    }
+
+    /** Unterschrift unter eine neue Hauptfassung. */
+    fun signNewMajor(u: nieserverwaltung.User, png: ByteArray) {
+        app.db.write {
+            val cur = currentInTx()
+            Signatures.insert {
+                it[userId] = u.id
+                it[ruleVersionId] = cur.id
+                it[imagePng] = png
+                it[signedAt] = app.clock.millis()
+                it[kind] = "NEW_MAJOR"
             }
+        }
     }
 
     fun signatures(): List<SignatureEntry> = app.db.read {
         val versions = RuleVersions.selectAll().associate { it[RuleVersions.id] to it[RuleVersions.version] }
         val names = Users.selectAll().associate { it[Users.id] to (it[Users.displayName] ?: it[Users.username]) }
-        Signatures.selectAll().where { Signatures.kind eq "SWORN" }.orderBy(Signatures.signedAt).map {
+        Signatures.selectAll().orderBy(Signatures.signedAt).map {
             SignatureEntry(
                 it[Signatures.userId], names[it[Signatures.userId]] ?: "?", it[Signatures.signedAt],
                 versions[it[Signatures.ruleVersionId]] ?: "?", it[Signatures.imagePng] != null,

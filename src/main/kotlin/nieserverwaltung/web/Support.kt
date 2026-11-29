@@ -28,6 +28,7 @@ enum class Stage(val path: String) {
     PASSWORD("/passwort-aendern"),
     SETUP("/einrichtung"),
     OATH("/vereidigung"),
+    RESIGN("/neue-fassung"),
     PLAYER("/heute"),
 }
 
@@ -35,6 +36,7 @@ fun stageOf(app: App, u: User): Stage = when {
     u.mustChangePassword -> Stage.PASSWORD
     u.isAdmin && !app.group().setupDone -> Stage.SETUP
     !u.isSworn -> Stage.OATH
+    app.rules.needsResign(u) -> Stage.RESIGN
     else -> Stage.PLAYER
 }
 

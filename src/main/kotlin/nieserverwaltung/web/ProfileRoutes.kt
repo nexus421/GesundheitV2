@@ -12,51 +12,6 @@ import nieserverwaltung.UserError
 import nieserverwaltung.service.Images
 import java.time.Instant
 
-fun Route.rulesRoutes(app: App) {
-    get("/regelwerk") {
-        val s = require(app, Stage.PLAYER) ?: return@get
-        val rules = app.rules.current()
-        val signatures = app.rules.signatures()
-        call.html {
-            page(app, "Regelwerk", s, Tab.REGELN) {
-                section("karte regelwerk") {
-                    div("schildkopf") {
-                        img(src = "/static/regelwerk-schild.svg", alt = "Gesundheit – Das Regelwerk", classes = "schildbild") { width = "220" }
-                    }
-                    h1 { +"Regelwerk Gesundheit ${rules.version}" }
-                    p("unterzeile") { +"Gültig seit ${DATE_DE.format(Instant.ofEpochMilli(rules.validFrom).atZone(app.zone()))} · © Marvin Kickner" }
-                    rules.paragraphs.forEach { ruleParagraph(it) }
-                }
-                section("karte") {
-                    h2 { +"Unterschriftenliste" }
-                    p { +"Mit der Vereidigung hat jede Person das Regelwerk in der jeweils aktuellen Fassung unterschrieben (§10)." }
-                    table("unterschriften") {
-                        thead { tr { th { +"Name" }; th { +"Datum" }; th { +"Fassung" }; th { +"Unterschrift" } } }
-                        tbody {
-                            signatures.forEach { e ->
-                                tr {
-                                    td { +e.name }
-                                    td { +DATE_DE.format(Instant.ofEpochMilli(e.signedAt).atZone(app.zone())) }
-                                    td { +e.version }
-                                    td {
-                                        if (e.hasImage) img(src = "/unterschrift/${e.userId}", alt = "Unterschrift ${e.name}", classes = "unterschrift-bild") { height = "40" }
-                                        else +"–"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                section("karte") {
-                    h2 { +"Neue Regel beantragen" }
-                    p { +"Neue Regeln werden als eigene Paragraphen ab §14 angehängt (§9, §11.5). Das Antragswesen eröffnet mit Ausbaustufe 3." }
-                    button(type = ButtonType.button, classes = "knopf") { attributes["disabled"] = ""; +"Regel beantragen" }
-                }
-            }
-        }
-    }
-}
-
 fun Route.profileRoutes(app: App) {
     get("/ausweis") {
         val s = require(app, Stage.PLAYER) ?: return@get

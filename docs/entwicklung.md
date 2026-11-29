@@ -88,7 +88,7 @@ ihre Prüfsumme steht in `schema_version` und der Start bricht bei einer Abweich
 |-----------------------|---------------------------------------------------------------------------------|
 | `Main.kt`             | Start-Argumente, Erststart, Server                                              |
 | `App.kt`              | Verdrahtung, Gruppe, Modell `User`, Zähler, Live-Ereignisse                     |
-| `domain`              | Reine Spiellogik: feste Werte (`Regelwerk20`), Kalender, Punkte, Zeugen-Tabelle |
+| `domain`              | Reine Spiellogik: feste Werte (`Regelwerk20`), Kalender, Punkte, Zeugen-Tabelle, Abstimmungen |
 | `security`            | Argon2id, Tokens, Login-Bremse                                                  |
 | `db`                  | Verbindung, Migrator, Tabellen                                                  |
 | `service`             | Accounts, Orte, Nieser, Tagesabschluss, Regelwerk, Bilder                       |
@@ -118,12 +118,16 @@ Sitzung. Jede ändernde Anfrage braucht `Origin` und CSRF-Token.
 | POST      | `/nieser/{id}/rueckgaengig`, `/nieser/{id}/gesundheit`                                          | Rückgängig, bezeugen                           |
 | POST      | `/arbeitsort`                                                                                   | Arbeitsort umschalten                          |
 | GET       | `/ereignisse`                                                                                   | Server-Sent Events für die Live-Aktualisierung |
-| GET       | `/regelwerk`                                                                                    | Regelwerk und Unterschriftenliste              |
+| GET       | `/regelwerk?fassung=`                                                                           | Regelwerk, Fassungen, Unterschriftenliste      |
 | GET       | `/ausweis`                                                                                      | Dienstausweis und Profil                       |
 | POST      | `/ausweis/name`, `/ausweis/avatar`, `/ausweis/passwort`, `/ausweis/ueberall-abmelden`           | Profilaktionen                                 |
 | GET       | `/verwaltung`                                                                                   | Verwaltung (nur Amtsleitung)                   |
 | POST      | `/verwaltung/konto...`, `/verwaltung/standort...`, `/verwaltung/buero...`, `/verwaltung/gruppe` | Verwaltungsaktionen                            |
-| GET       | `/akten`, `/amtsblatt`, `/ruhmeshalle`                                                          | Platzhalter bis Stufe 2 und 3                  |
+| GET       | `/akten`, `/akten/offen`, `/akten/urteile`                                                      | Akten, nachladbare Teile                       |
+| POST      | `/akten/antrag`, `/akten/{id}/stimme`                                                           | Antrag stellen (`art`), abstimmen (`ja`)       |
+| GET       | `/ruhmeshalle?jahr=`, `/amtsblatt`                                                              | Jahreswertung, Tagesausgaben                   |
+| GET       | `/urkunde/{jahr}`, `/urkunde/{jahr}.svg`                                                        | Urkunde, Jahresschild (`?download=1`)          |
+| GET, POST | `/neue-fassung`                                                                                 | Unterschrift unter eine neue Hauptfassung      |
 | GET       | `/avatar/{id}`, `/unterschrift/{id}`                                                            | Foto und Unterschrift (mit Sitzung)            |
 | GET       | `/schild/{tag,woche,monat,jahr,amt}.svg`, `/nase/{n}.svg`, `/dienstsiegel.svg`                  | Grafiken                                       |
 
@@ -131,10 +135,14 @@ Sitzung. Jede ändernde Anfrage braucht `Origin` und CSRF-Token.
 
 Geprüft:
 
-- Alle automatischen Tests: Punkteberechnung, Kalender, Zeugen-Tabelle, Passwörter, Start-Argumente, Migrator,
-  Melden, Joker, Rückgängig, Bezeugen, Tagesabschluss, Login-Bremse, Sitzungen, Verwaltung, Bilder, Sicherheits-Header,
-  Origin- und CSRF-Prüfung.
-- Der ganze Ablauf im Browser mit drei Personen an zwei Standorten, am Handy und am Desktop.
+- Alle automatischen Tests: Punkteberechnung, Kalender, Zeugen-Tabelle, Abstimmungslogik (Mehrheit, Gleichstand,
+  Einstimmigkeit, Fristen, frühe Entscheidung), alle Antragsarten mit ihren Folgen, Regelanträge und Fassungen, neue
+  Hauptfassung, Tagesabschluss mit 12-Uhr-Frist, Abzeichen, Nieser des Jahres (vorzeitig und am 31.12.), Amtsblatt,
+  Ruhmeshalle, Passwörter, Start-Argumente, Migrator, Melden, Joker, Rückgängig, Bezeugen, Login-Bremse, Sitzungen,
+  Verwaltung, Bilder, Sicherheits-Header, Origin- und CSRF-Prüfung.
+- Der ganze Ablauf im Browser mit vier Personen an zwei Standorten und im Home-Office, am Handy und am Desktop:
+  Vereidigung, Melden, Bezeugen, Einspruch, Taschentuch, Regelantrag mit Schwur-Knopf, Urteile, Regelwerk 2.1,
+  Ruhmeshalle, Amtsblatt, Urkunde mit PNG-Export.
 - Das Fat-JAR mit leerem Datenverzeichnis (Rauchtest).
 
 Noch offen:

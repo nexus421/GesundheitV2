@@ -48,13 +48,51 @@ Die App prüft weder die 3-Sekunden-Regel noch die Arbeitszeit (§3.4, §3.5). D
 
 ## Punkte und Tagesabschluss
 
-Punkte = gültige Nieser (Doppelnieser zählt zwei), bei Taschentuch-Status halbiert, dann mal Faktor (Freitag, der
-
-13. dreifach, Geburtstag doppelt, beides sechsfach). Tagsüber ist der Stand vorläufig, unbestätigte Nieser zählen
-    nicht.
+Punkte = gültige Nieser (Doppelnieser zählt zwei), bei Taschentuch-Status halbiert, dann mal Faktor: dreifach an
+einem Freitag, dem 13., doppelt am eigenen Geburtstag, beides zusammen sechsfach. Dazu kommen Punkte aus
+Sabotage-Anzeigen (+1 oder −1, ohne Faktor). Tagsüber ist der Stand vorläufig, unbestätigte Nieser zählen nicht.
 
 Nach Mitternacht wird der Tag abgeschlossen, sobald keine Anträge zu ihm mehr offen sind, spätestens um 12 Uhr. Wer
-die meisten Punkte hat (mehr als null), wird „Nieser des Tages“ und trägt bis zum nächsten Abschluss die Krone.
+die meisten Punkte hat (mehr als null), wird „Nieser des Tages“ und trägt bis zum nächsten Abschluss die Krone. Jeder
+fünfte Tagessieg im Jahr bringt das Abzeichen „Nieser der Woche“, jede vierte Woche „Nieser des Monats“ (§8.2).
+
+## Akten: Anträge und Abstimmungen
+
+Unter Akten stehen offene Anträge, das Protokoll des Tages und die Urteile. Offene Anträge erscheinen auch oben auf
+Heute.
+
+| Antrag | Wer stellt | Entscheidung | Folge |
+|---|---|---|---|
+| Einspruch gegen einen Nieser (§4.3) | alle, im Protokoll beim Nieser | Mehrheit, Gleichstand: der Nieser zählt | Nieser gestrichen, ein Joker kommt zurück |
+| Taschentuch-Status (§4.4) | alle, auch für sich selbst | Mehrheit, Gleichstand: abgelehnt | nur jeder zweite Nieser zählt, für den ganzen Tag |
+| Anzeige Nies-Sabotage (§5.1) | nur die geschädigte Person | Mehrheit, Gleichstand: abgelehnt | Geschädigte +1, Beschuldigte −1 |
+| Anzeige Betrug (§5.2) | alle | alle Stimmberechtigten Ja | Ausschluss für 1 bis 30 Tage |
+| Neue Regel (§9) | alle | alle Stimmberechtigten Ja, 14 Tage | neuer Paragraph ab §14, neue Fassung |
+
+- Stimmberechtigt sind alle aktiven Mitstreiter außer der betroffenen Person, festgehalten beim Stellen des Antrags.
+  Es braucht mindestens zwei Stimmen.
+- Jeder sieht, wer noch nicht abgestimmt hat. Wie jemand gestimmt hat, steht erst im Urteil.
+- Anträge zu einem Tag laufen bis 12 Uhr am Folgetag, sie enden früher, sobald das Ergebnis feststeht.
+- Die Ja-Stimme zu einer neuen Regel ist die Unterschrift unter die neue Fassung: den Knopf drei Sekunden halten.
+- Bei einem knappen Urteil schlägt die App vor, daraus eine Regel zu machen.
+- Wer ausgeschlossen ist, kann nicht gemeldet werden, darf aber weiter melden, bezeugen und abstimmen.
+
+## Amtsblatt, Ruhmeshalle, Nieser des Jahres
+
+Mit jedem Tagesabschluss erscheint eine Ausgabe des Amtsblatts: Schlagzeile, Nieser des Tages, Top 3, Urteile, neue
+Abzeichen, Neuzugänge und neue Fassungen.
+
+Die Ruhmeshalle zeigt die Jahresrangliste (Tagessiege, dann Punkte), die Abzeichen, Kuriositäten wie die häufigste
+Nies-Stunde oder den Zeugen des Jahres und die Vorjahre.
+
+Der Nieser des Jahres steht fest, sobald niemand ihn mehr einholen kann, spätestens am 31.12. (bei Gleichstand alle
+Gleichplatzierten). Dann gibt es die Urkunde: zum Drucken (A4 quer), als SVG und als PNG, mit Dienstsiegel und ohne
+Unterschrift gültig.
+
+## Neue Fassung des Regelwerks
+
+Ändern sich bestehende Paragraphen (eine neue Hauptfassung, kommt mit einem Update), unterschreibt jede Person beim
+nächsten Login neu: Regelwerk lesen, unterschreiben, Schwur-Knopf halten.
 
 Jedes kleine „§“ in der App springt zur zugehörigen Regel.
 

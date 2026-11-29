@@ -23,7 +23,7 @@
     if (!box) return;
     const div = document.createElement('div');
     div.className = 'toast' + (error ? ' fehler' : '');
-    div.setAttribute('role', 'status');
+    div.setAttribute('role', error ? 'alert' : 'status');
     div.dataset.autohide = '6000';
     div.textContent = text;
     box.replaceChildren(div);
@@ -47,7 +47,6 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-schliessen]');
     if (!t) return;
-    // Hintergrund nur bei Klick direkt auf ihn, Knopf immer.
     if (t.classList.contains('dialog-hintergrund') && e.target !== t) return;
     const d = $('#dialog');
     if (d) d.replaceChildren();
@@ -62,19 +61,51 @@
     if (b && !window.confirm(b.dataset.bestaetigen)) e.preventDefault();
   });
 
+  // ---------- Drucken (Urkunde) ----------
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-drucken]')) window.print();
+  });
+
+  // ---------- PNG aus einem SVG erzeugen (Urkunde, SPEC 7) ----------
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-png]');
+    if (!b) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth || 1280;
+      c.height = img.naturalHeight || 832;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((blob) => {
+        if (!blob) { toast('PNG konnte nicht erzeugt werden.', true); return; }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = b.dataset.dateiname || 'schild.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }, 'image/png');
+    };
+    img.onerror = () => toast('PNG konnte nicht erzeugt werden.', true);
+    img.src = b.dataset.png;
+  });
+
   // ---------- Live-Aktualisierung per SSE ----------
   document.addEventListener('DOMContentLoaded', () => {
     const url = document.body.dataset.sse;
     if (!url || !window.EventSource) return;
-    let timer = null;
+    const timers = {};
     const es = new EventSource(url);
-    es.addEventListener('heute', () => {
-      clearTimeout(timer); // kurz bündeln, falls mehrere Ereignisse kommen
-      timer = setTimeout(() => htmx.trigger(document.body, 'heute-geaendert'), 150);
+    const relay = (name, eventName) => es.addEventListener(name, () => {
+      clearTimeout(timers[name]); // kurz bündeln, falls mehrere Ereignisse kommen
+      timers[name] = setTimeout(() => htmx.trigger(document.body, eventName), 150);
     });
+    relay('heute', 'heute-geaendert');
+    relay('akten', 'akten-geaendert');
   });
 
-  // ---------- Kacheln: Tippen = Nieser, lange drücken = Doppelnieser (SPEC 5.2) ----------
+  // ---------- Schilder: Tippen = Nieser, lange drücken = Doppelnieser (SPEC 5.2) ----------
   const LONG_MS = 600;
   let press = null;
 
@@ -92,7 +123,7 @@
       p.fired = true;
       tile.classList.add('lang');
       setTimeout(() => tile.classList.remove('lang'), 500);
-      if (navigator.vibrate) navigator.vibrate(30);
+      if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(30);
       report(tile, 2);
     }, LONG_MS);
     press = p;
@@ -100,7 +131,6 @@
   const cancelPress = () => { if (press) clearTimeout(press.timer); };
   document.addEventListener('pointerup', cancelPress);
   document.addEventListener('pointercancel', () => { cancelPress(); press = null; });
-  document.addEventListener('pointerleave', cancelPress);
 
   document.addEventListener('click', (e) => {
     const tile = e.target.closest('[data-melden]');
@@ -113,7 +143,109 @@
     if (e.target.closest('[data-melden]')) e.preventDefault();
   });
 
-  // ---------- Vereidigung (SPEC 4) ----------
+  // ---------- Unterschriftsfelder ----------
+  function setupCanvas(canvas) {
+    if (canvas.dataset.bereit) return;
+    canvas.dataset.bereit = '1';
+    const ctx = canvas.getContext('2d');
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#111111';
+    let drawing = false;
+    const pos = (e) => {
+      const r = canvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      drawing = true;
+      canvas.setPointerCapture(e.pointerId);
+      const [x, y] = pos(e);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      const [x, y] = pos(e);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    });
+    ['pointerup', 'pointercancel'].forEach((t) => canvas.addEventListener(t, () => { drawing = false; }));
+  }
+
+  /** Wie viele Pixel tatsächlich Tinte tragen (robuster als Bewegungen zu zählen). */
+  function inkPixels(canvas) {
+    const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 16) if (d[i] > 0) n++;
+    return n;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => $$('canvas.unterschrift').forEach(setupCanvas));
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-unterschrift-leeren]');
+    if (!b) return;
+    const c = $('canvas.unterschrift', b.closest('form'));
+    if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  });
+
+  // ---------- Schwur-Knopf: 3 Sekunden halten (Vereidigung, neue Fassung, Ja zu einer neuen Regel) ----------
+  const HOLD_MS = 3000;
+  let hold = null;
+
+  function holdFinish(h) {
+    h.done = true;
+    cancelAnimationFrame(h.raf);
+    const form = h.button.closest('form');
+    const canvas = $('canvas.unterschrift', form);
+    const data = $('input[name="unterschrift"]', form);
+    if (canvas && data) data.value = canvas.toDataURL('image/png');
+    if (h.msg) h.msg.textContent = 'Wird verbucht …';
+    h.button.disabled = true;
+    form.requestSubmit();
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-schwur]');
+    if (!b || b.disabled) return;
+    const form = b.closest('form');
+    const msg = $('.schwur-meldung', form) || $('.schwur-meldung', form.parentElement);
+    const canvas = $('canvas.unterschrift', form);
+    if (canvas && inkPixels(canvas) < 30) { if (msg) msg.textContent = 'Bitte zuerst unterschreiben.'; return; }
+    b.setPointerCapture(e.pointerId);
+    if (msg) msg.textContent = '';
+    const h = { button: b, msg, start: Date.now(), done: false, raf: 0 };
+    const frame = () => {
+      const p = Math.min(1, (Date.now() - h.start) / HOLD_MS);
+      b.style.setProperty('--fortschritt', String(p));
+      if (p >= 1) { holdFinish(h); return; }
+      h.raf = requestAnimationFrame(frame);
+    };
+    h.raf = requestAnimationFrame(frame);
+    hold = h;
+  });
+  const holdRelease = () => {
+    const h = hold;
+    hold = null;
+    if (!h || h.done) return;
+    // Zeit zählt, nicht die Animation (die pausiert z. B. in Hintergrund-Tabs).
+    if (Date.now() - h.start >= HOLD_MS) { holdFinish(h); return; }
+    cancelAnimationFrame(h.raf);
+    h.button.style.setProperty('--fortschritt', '0');
+    if (h.msg) h.msg.textContent = 'Das war ein Doppelnieser. Nochmal.';
+  };
+  document.addEventListener('pointerup', holdRelease);
+  document.addEventListener('pointercancel', holdRelease);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-schwur]')) e.preventDefault(); });
+
+  // Fehler vom Server: Knopf wieder freigeben
+  document.addEventListener('htmx:afterSwap', (e) => {
+    if (!e.detail.target || e.detail.target.id !== 'eid-fehler') return;
+    $$('[data-schwur]').forEach((b) => { b.disabled = false; b.style.setProperty('--fortschritt', '0'); });
+    $$('.schwur-meldung').forEach((m) => { m.textContent = ''; });
+  });
+
+  // ---------- Vereidigung: Schritte (SPEC 4) ----------
   document.addEventListener('DOMContentLoaded', () => {
     const form = $('#eid');
     if (!form) return;
@@ -123,10 +255,8 @@
       steps.forEach((fs) => { fs.hidden = fs.dataset.schritt !== String(n); });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (n === 2) showCard(0);
-      if (n === 4) sizeCanvas();
     }
 
-    // Schritt 1 prüfen
     function validStep1() {
       const fs = steps[0];
       for (const el of $$('input, select', fs)) {
@@ -200,105 +330,11 @@
       $('[data-weiter]', fs).hidden = false;
     });
 
-    // Schritt 4: Unterschrift
-    const canvas = $('#unterschrift-feld');
-    const ctx = canvas.getContext('2d');
-    let drawing = false;
-
-    // Wie viele Pixel tatsächlich Tinte tragen (robuster als Bewegungen zu zählen).
-    function inkPixels() {
-      const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let n = 0;
-      for (let i = 3; i < d.length; i += 16) if (d[i] > 0) n++;
-      return n;
-    }
-    function sizeCanvas() {
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1a1a1a';
-    }
-    function pos(e) {
-      const r = canvas.getBoundingClientRect();
-      return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
-    }
-    canvas.addEventListener('pointerdown', (e) => {
-      drawing = true;
-      canvas.setPointerCapture(e.pointerId);
-      const [x, y] = pos(e);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!drawing) return;
-      const [x, y] = pos(e);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-    });
-    ['pointerup', 'pointercancel'].forEach((t) => canvas.addEventListener(t, () => { drawing = false; }));
-    form.addEventListener('click', (e) => {
-      if (!e.target.closest('[data-unterschrift-leeren]')) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    });
-
-    // Schwur-Knopf: 3 Sekunden halten
-    const oath = $('[data-schwur]', form);
-    const msg = $('.schwur-meldung', form);
-    const HOLD_MS = 3000;
-    let start = 0;
-    let raf = 0;
-    let done = false;
-    function frame() {
-      const p = Math.min(1, (Date.now() - start) / HOLD_MS);
-      oath.style.setProperty('--fortschritt', String(p));
-      if (p >= 1) { finish(); return; }
-      raf = requestAnimationFrame(frame);
-    }
-    function finish() {
-      done = true;
-      cancelAnimationFrame(raf);
-      $('#unterschrift-daten').value = canvas.toDataURL('image/png');
-      msg.textContent = 'Wird verbucht …';
-      oath.disabled = true;
-      form.requestSubmit();
-    }
-    oath.addEventListener('pointerdown', (e) => {
-      if (oath.disabled) return;
-      if (inkPixels() < 30) {
-        msg.textContent = 'Bitte zuerst unterschreiben.';
-        return;
-      }
-      oath.setPointerCapture(e.pointerId);
-      done = false;
-      msg.textContent = '';
-      start = Date.now();
-      raf = requestAnimationFrame(frame);
-    });
-    const release = () => {
-      if (!start || done) return;
-      // Zeit zählt, nicht die Animation (die pausiert z. B. in Hintergrund-Tabs).
-      if (Date.now() - start >= HOLD_MS) {
-        finish();
-        return;
-      }
-      cancelAnimationFrame(raf);
-      start = 0;
-      oath.style.setProperty('--fortschritt', '0');
-      msg.textContent = 'Das war ein Doppelnieser. Nochmal.';
-    };
-    oath.addEventListener('pointerup', release);
-    oath.addEventListener('pointercancel', release);
-    oath.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    // Fehler vom Server: Knopf wieder freigeben, ggf. zu Schritt 1
+    // Fehler vom Server mit Schrittangabe: dorthin springen
     document.addEventListener('htmx:afterSwap', (e) => {
-      if (e.detail.target && e.detail.target.id === 'eid-fehler') {
-        oath.disabled = false;
-        oath.style.setProperty('--fortschritt', '0');
-        msg.textContent = '';
-        const s = $('[data-schritt]', e.detail.target);
-        if (s) showStep(parseInt(s.dataset.schritt, 10));
-      }
+      if (!e.detail.target || e.detail.target.id !== 'eid-fehler') return;
+      const s = $('[data-schritt]', e.detail.target);
+      if (s) showStep(parseInt(s.dataset.schritt, 10));
     });
   });
 })();

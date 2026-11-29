@@ -116,6 +116,7 @@ fun Application.module(app: App) {
         rulesRoutes(app)
         profileRoutes(app)
         adminRoutes(app)
-        placeholderRoutes(app)
+        aktenRoutes(app)
+        hallRoutes(app)
     }
 }

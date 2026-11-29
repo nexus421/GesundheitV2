@@ -4,7 +4,9 @@ import io.ktor.htmx.html.hx
 import io.ktor.http.ContentType
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.respondText
+import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.HTML
 import kotlinx.html.a
 import kotlinx.html.body
@@ -12,6 +14,7 @@ import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.footer
 import kotlinx.html.form
+import kotlinx.html.h1
 import kotlinx.html.head
 import kotlinx.html.header
 import kotlinx.html.hiddenInput
@@ -22,8 +25,8 @@ import kotlinx.html.link
 import kotlinx.html.main
 import kotlinx.html.meta
 import kotlinx.html.nav
-import kotlinx.html.option
 import kotlinx.html.optGroup
+import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.script
 import kotlinx.html.select
@@ -36,12 +39,13 @@ import nieserverwaltung.User
 import nieserverwaltung.service.PlaceList
 import nieserverwaltung.service.SessionInfo
 
-enum class Tab(val path: String, val label: String, val icon: String) {
-    HEUTE("/heute", "Heute", "🤧"),
-    AKTEN("/akten", "Akten", "🗂️"),
-    RUHM("/ruhmeshalle", "Ruhmeshalle", "🏆"),
-    BLATT("/amtsblatt", "Amtsblatt", "📰"),
-    REGELN("/regelwerk", "Regelwerk", "§"),
+/** Hauptnavigation (SPEC 8). `short` ist die Beschriftung in der Handy-Leiste. */
+enum class Tab(val path: String, val label: String, val short: String, val icon: String) {
+    HEUTE("/heute", "Heute", "Heute", "heute"),
+    AKTEN("/akten", "Akten", "Akten", "akten"),
+    RUHM("/ruhmeshalle", "Ruhmeshalle", "Ruhm", "ruhm"),
+    BLATT("/amtsblatt", "Amtsblatt", "Blatt", "blatt"),
+    REGELN("/regelwerk", "Regelwerk", "Regeln", "para"),
 }
 
 /** Versionskennung der eigenen Assets: ändert sich mit dem Inhalt, damit Browser nach Updates neu laden. */
@@ -59,10 +63,22 @@ fun buildFragment(block: FlowContent.() -> Unit): String = createHTML(prettyPrin
 
 suspend fun ApplicationCall.respondTextHtml(text: String) = respondText(text, ContentType.Text.Html)
 
+/** Ein Symbol aus `static/icons` (per CSS-Maske, nimmt die Textfarbe an). */
+fun FlowOrPhrasingContent.icon(name: String, extra: String = "") = span("icon i-$name $extra".trim()) { attributes["aria-hidden"] = "true" }
+
 /**
- * Seitengerüst. [s] = eingeloggte Person (oder null), [tab] = aktiver Reiter, falls Spiel-Seite.
+ * Seitengerüst in Design B (Ortsschild). [s] = eingeloggte Person (oder null), [tab] = aktiver Reiter einer
+ * Spiel-Seite. Auf dem Handy liegt die Navigation unten, am Desktop in der Kopfleiste.
  */
-fun HTML.page(app: App, title: String, s: SessionInfo?, tab: Tab? = null, sse: Boolean = false, body: FlowContent.() -> Unit) {
+fun HTML.page(
+    app: App,
+    title: String,
+    s: SessionInfo?,
+    tab: Tab? = null,
+    sse: Boolean = false,
+    wide: Boolean = false,
+    body: FlowContent.() -> Unit,
+) {
     lang = "de"
     head {
         meta(charset = "utf-8")
@@ -77,12 +93,13 @@ fun HTML.page(app: App, title: String, s: SessionInfo?, tab: Tab? = null, sse: B
         script(src = "/static/vendor/htmx.min.js") { defer = true }
         script(src = "/static/app.js?v=${AssetVersion.value}") { defer = true }
     }
-    body {
+    body(if (s != null && tab != null) "mit-navigation" else "ohne-navigation") {
         if (sse) attributes["data-sse"] = "/ereignisse"
-        if (s != null && tab != null) topBar(app, s)
-        main("inhalt") {
+        if (s != null && tab != null) topBar(app, s, tab) else plainBar(app)
+        main(if (wide) "inhalt breit" else "inhalt") {
             Flash.take(s).forEach { m ->
                 div(if (m.error) "hinweis fehler" else "hinweis") {
+                    attributes["role"] = if (m.error) "alert" else "status"
                     +m.text
                     m.secret?.let { secret -> p { strong("geheim") { +secret } } }
                 }
@@ -91,32 +108,59 @@ fun HTML.page(app: App, title: String, s: SessionInfo?, tab: Tab? = null, sse: B
         }
         div { id = "dialog" }
         div("meldungen") { id = "meldung" }
-        if (s != null && tab != null) tabBar(tab)
     }
 }
 
-private fun FlowContent.topBar(app: App, s: SessionInfo) {
+private fun FlowContent.brand(app: App) {
+    a("/heute", classes = "marke") {
+        span("mini-schild") {
+            attributes["aria-hidden"] = "true"
+            span { +"G" }
+        }
+        span("marke-text") { +app.group().name }
+    }
+}
+
+private fun FlowContent.plainBar(app: App) {
+    header("kopf") {
+        div("kopf-innen") { brand(app) }
+    }
+}
+
+private fun FlowContent.topBar(app: App, s: SessionInfo, active: Tab) {
     val places = app.places.list()
     header("kopf") {
-        a("/heute", classes = "marke") {
-            img(src = "/static/favicon.svg", alt = "") { width = "28"; height = "28" }
-            span { +app.group().name }
-        }
-        form(classes = "arbeitsort") {
-            attributes.hx {
-                post = "/arbeitsort"
-                trigger = "change"
-                target = "#dialog"
+        div("kopf-innen") {
+            brand(app)
+            nav("reiter") {
+                attributes["aria-label"] = "Hauptnavigation"
+                Tab.entries.forEach { t ->
+                    a(t.path, classes = if (t == active) "aktiv" else null) {
+                        if (t == active) attributes["aria-current"] = "page"
+                        icon(t.icon)
+                        span("lang") { +t.label }
+                        span("kurz") { +t.short }
+                    }
+                }
             }
-            select {
-                name = "arbeitsort"
-                attributes["aria-label"] = "Arbeitsort"
-                workplaceOptions(places, s.user)
+            div("kopf-rechts") {
+                form(classes = "arbeitsort") {
+                    attributes.hx {
+                        post = "/arbeitsort"
+                        trigger = "change"
+                        target = "#dialog"
+                    }
+                    select {
+                        name = "arbeitsort"
+                        attributes["aria-label"] = "Arbeitsort"
+                        workplaceOptions(places, s.user)
+                    }
+                }
+                a("/ausweis", classes = "profil") {
+                    attributes["aria-label"] = "Dienstausweis"
+                    avatar(s.user, 40)
+                }
             }
-        }
-        a("/ausweis", classes = "profil") {
-            attributes["aria-label"] = "Dienstausweis"
-            avatar(s.user, 36)
         }
     }
 }
@@ -150,17 +194,6 @@ fun parseWorkplace(v: String?): Pair<Int?, Boolean>? = when {
     else -> null
 }
 
-private fun FlowContent.tabBar(active: Tab) {
-    nav("reiter") {
-        Tab.entries.forEach { t ->
-            a(t.path, classes = if (t == active) "aktiv" else null) {
-                span("symbol") { +t.icon }
-                span("text") { +t.label }
-            }
-        }
-    }
-}
-
 fun FlowContent.avatar(u: User, size: Int) {
     val src = when (u.avatarKind) {
         "PHOTO" -> "/avatar/${u.id}?v=${u.avatarRef?.substringAfter('-')?.substringBefore('.')}"
@@ -175,7 +208,8 @@ fun FlowContent.avatar(u: User, size: Int) {
 
 fun FlowContent.csrf(s: SessionInfo) = hiddenInput(name = "_csrf") { value = s.csrf }
 
-fun FlowContent.para(n: String) {
+/** Kleiner Verweis auf einen Paragraphen des Regelwerks. */
+fun FlowOrPhrasingContent.para(n: String) {
     a("/regelwerk#p${n.substringBefore('.')}", classes = "para") {
         attributes["title"] = "Regelwerk §$n"
         +"§$n"
@@ -186,10 +220,18 @@ fun FlowContent.footerNote() {
     footer("fuss") { +"Offizielle Nieserverwaltung · Es gilt das Regelwerk in der jeweils aktuellen Fassung (§1: Spirit of the Game)." }
 }
 
-fun FlowContent.stamp(text: String, extra: String = "") = span("stempel $extra") { +text }
+fun FlowOrPhrasingContent.stamp(text: String, extra: String = "") = span("stempel $extra") { +text }
 
 fun FlowContent.closeButton(label: String = "Schließen") = button(classes = "knopf leise") {
-    type = kotlinx.html.ButtonType.button
+    type = ButtonType.button
     attributes["data-schliessen"] = ""
     +label
+}
+
+/** Seitenkopf mit großer Überschrift im Schilderstil und optionaler Unterzeile. */
+fun FlowContent.pageTitle(title: String, sub: String? = null) {
+    div("seitenkopf") {
+        h1("titel") { +title }
+        if (sub != null) span("unterzeile") { +sub }
+    }
 }

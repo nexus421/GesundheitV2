@@ -108,12 +108,36 @@ object Sneezes : Table("sneeze") {
 
 object Requests : Table("request") {
     val id = integer("id").autoIncrement()
+    val caseYear = integer("case_year")
+    val caseSeq = integer("case_seq")
     val kind = text("kind")
     val createdBy = integer("created_by")
+    val createdAt = long("created_at")
     val day = text("day").nullable()
+    val deadline = long("deadline")
     val targetUserId = integer("target_user_id").nullable()
+    val targetSneezeId = integer("target_sneeze_id").nullable()
+    val exclusionDays = integer("exclusion_days").nullable()
+    val ruleTitle = text("rule_title").nullable()
+    val ruleText = text("rule_text").nullable()
+    val reason = text("reason")
     val status = text("status")
+    val closedAt = long("closed_at").nullable()
     override val primaryKey = PrimaryKey(id)
+}
+
+object RequestVoters : Table("request_voter") {
+    val requestId = integer("request_id")
+    val userId = integer("user_id")
+    override val primaryKey = PrimaryKey(requestId, userId)
+}
+
+object Votes : Table("vote") {
+    val requestId = integer("request_id")
+    val userId = integer("user_id")
+    val yes = bool("yes")
+    val votedAt = long("voted_at")
+    override val primaryKey = PrimaryKey(requestId, userId)
 }
 
 object Exclusions : Table("exclusion") {
@@ -148,4 +172,12 @@ object Awards : Table("award") {
     val day = text("day").nullable()
     val createdAt = long("created_at")
     override val primaryKey = PrimaryKey(id)
+}
+
+object Gazettes : Table("gazette") {
+    val day = text("day")
+    val headline = text("headline")
+    val bodyJson = text("body_json")
+    val createdAt = long("created_at")
+    override val primaryKey = PrimaryKey(day)
 }

@@ -27,9 +27,10 @@ von Logback verlangt bei Weitergabe als Binärdatei den Hinweis, wo der Quellcod
 | Datei                         | Komponente      | Lizenz                                         |
 |-------------------------------|-----------------|------------------------------------------------|
 | `static/vendor/htmx.min.js`   | htmx 2.0.11     | 0BSD, ohne Pflichten                           |
-| `static/vendor/fonts/*.woff2` | Comic Neue 2.51 | SIL Open Font License 1.1, `OFL.txt` liegt bei |
+| `static/vendor/fonts/ComicNeue-*.woff2` | Comic Neue 2.51 | SIL Open Font License 1.1, `OFL.txt` liegt bei |
+| `static/vendor/fonts/Barlow*.woff2` | Barlow und Barlow Condensed 1.422 | SIL Open Font License 1.1, `Barlow-OFL.txt` liegt bei |
 
-Comic Neue hat keinen reservierten Schriftnamen. Die OFL erlaubt das Mitliefern in Programmen und das Einbetten in
+Comic Neue und Barlow haben keinen reservierten Schriftnamen. Die OFL erlaubt das Mitliefern in Programmen und das Einbetten in
 Dokumente, beim SVG-Download wird die Schrift eingebettet. Verboten ist nur, die Schrift allein zu verkaufen.
 
 ## Nur zum Bauen und Testen

@@ -104,6 +104,30 @@ class WebTest {
         assertEquals("heute-geaendert", mit.headers["HX-Trigger"])
     }
 
+    @Test fun `neue Seiten erreichbar, Urkunde erst mit Jahressieger`() = testApplication {
+        setup()
+        val (cookie, csrf) = loginKim()
+        val client = createClient { followRedirects = false }
+        for (path in listOf("/heute", "/akten", "/ruhmeshalle", "/amtsblatt", "/regelwerk", "/ausweis")) {
+            val r = client.get(path) { header(HttpHeaders.Cookie, cookie) }
+            assertEquals(HttpStatusCode.OK, r.status, path)
+            assertTrue(r.bodyAsText().contains("Hauptnavigation"), path)
+        }
+        assertEquals(HttpStatusCode.NotFound, client.get("/urkunde/2026") { header(HttpHeaders.Cookie, cookie) }.status)
+        val antrag = client.submitForm(
+            "/akten/antrag",
+            parameters {
+                append("_csrf", csrf); append("art", "TISSUE"); append("person", f.lou.id.toString()); append("begruendung", "Heuschnupfen.")
+            },
+        ) { header(HttpHeaders.Cookie, cookie); header(HttpHeaders.Origin, "http://localhost") }
+        assertEquals(HttpStatusCode.Found, antrag.status)
+        assertEquals(1, f.app.requests.open().size)
+        val ohne = client.submitForm("/akten/1/stimme", parameters { append("ja", "1") }) {
+            header(HttpHeaders.Cookie, cookie); header(HttpHeaders.Origin, "http://localhost")
+        }
+        assertEquals(HttpStatusCode.Forbidden, ohne.status)
+    }
+
     @Test fun `Verwaltung nur fuer die Amtsleitung`() = testApplication {
         setup()
         val (cookie, _) = loginKim()

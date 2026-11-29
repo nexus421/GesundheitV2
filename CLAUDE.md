@@ -8,7 +8,7 @@ KDoc, Oberfläche, README und Doku.
 Die Offizielle Nieserverwaltung, eine Web-App für ein Büro-Spiel (Kotlin, Ktor CIO, kotlinx.html, htmx, SQLite).
 Grundlage sind [gesundheit-uebergabe/SPEC.md](gesundheit-uebergabe/SPEC.md) (verbindliche Umsetzung) und
 [gesundheit-uebergabe/REGELWERK.md](gesundheit-uebergabe/REGELWERK.md) (Spielregeln, Abschrift des Claude Doc).
-Ausbaustufe 1 ist umgesetzt. [README.md](README.md) ist die kurze Projektseite, Details stehen in [docs/](docs).
+Die Ausbaustufen 1 bis 3 sind umgesetzt, Stufe 4 (Push) ist bewusst offen. [README.md](README.md) ist die kurze Projektseite, Details stehen in [docs/](docs).
 
 ## Befehle
 
@@ -31,13 +31,13 @@ JUnit überspringt Testmethoden, die nicht `Unit` liefern.
   `gradle/libs.versions.toml`, immer die neueste stabile, nur aus Maven Central und dem Gradle Plugin Portal.
 - `gradle/verification-metadata.xml` hält alle Prüfsummen. Nach jeder Versionsänderung
   `./gradlew --write-verification-metadata sha256 build` und den Diff prüfen.
-- Kein Docker, kein npm, kein CDN. htmx und Comic Neue liegen eingecheckt unter `static/vendor` (siehe `VENDOR.md`).
+- Kein Docker, kein npm, kein CDN. htmx, Barlow und Comic Neue liegen eingecheckt unter `static/vendor` (siehe `VENDOR.md`).
 - Neue Bibliotheken in `src/main/resources/licenses/DRITTANBIETER.txt` und `docs/lizenzen.md` eintragen.
 - `BuildConfig` (Version) wird bei jedem Build unter `build/` erzeugt, nie einchecken.
 
 ## Aufbau
 
-Pakete `domain` (reine Logik, ohne Datenbank), `security`, `db`, `service`, `web`, siehe docs/entwicklung.md. Die
+Pakete `domain` (reine Logik ohne Datenbank: Punkte, Zeugen, Abstimmungen), `security`, `db`, `service`, `web`, siehe docs/entwicklung.md. Die
 Punkteberechnung (`domain/Scoring.kt`) bleibt eine reine Funktion mit Tests für jede Regel.
 
 Sicherheitsregeln, beim Erweitern einhalten:

@@ -24,6 +24,7 @@ Logback classic und core (QOS.ch)           EPL-1.0 oder LGPL-2.1,        EPL-1.
                                             hier genutzt unter EPL-1.0
 htmx 2.0.11                                 0BSD                          htmx-0BSD.txt
 Comic Neue 2.51 (Schrift)                   SIL Open Font License 1.1     ComicNeue-OFL-1.1.txt
+Barlow 1.422 (Schrift)                      SIL Open Font License 1.1     Barlow-OFL-1.1.txt
 
 Logback wird unverändert weitergegeben. Der Quellcode ist erhältlich unter
 https://github.com/qos-ch/logback (Version 1.6.8). Gewährleistung und Haftung der

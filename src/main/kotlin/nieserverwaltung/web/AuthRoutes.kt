@@ -173,25 +173,3 @@ private fun kotlinx.html.HTML.setupPage(app: App, s: nieserverwaltung.service.Se
             }
         }
     }
-
-// ---------- Noch nicht besetzte Referate (Stufe 2/3) ----------
-
-fun Route.placeholderRoutes(app: App) {
-    suspend fun RoutingContext.placeholder(tab: Tab, title: String, stufe: Int) {
-        val s = require(app, Stage.PLAYER) ?: return
-        call.html {
-            page(app, title, s, tab) {
-                section("karte") {
-                    h1 { +title }
-                    img(src = "/dienstsiegel.svg", alt = "", classes = "siegel klein") { width = "120" }
-                    p { +"Dieses Referat ist noch nicht besetzt. Die Stelle ist für Ausbaustufe $stufe ausgeschrieben." }
-                    p { +"Bis dahin gilt: Bitte wenden Sie sich vertrauensvoll an §1." }
-                    a("/heute", classes = "knopf") { +"Zurück zu Heute" }
-                }
-            }
-        }
-    }
-    get("/akten") { placeholder(Tab.AKTEN, "Akten", 2) }
-    get("/amtsblatt") { placeholder(Tab.BLATT, "Amtsblatt", 2) }
-    get("/ruhmeshalle") { placeholder(Tab.RUHM, "Ruhmeshalle", 3) }
-}

@@ -1,6 +1,6 @@
 # Gesundheit! Die offizielle Nieserverwaltung (Web-Version)
 
-Umsetzungs-Spezifikation · Stand 28.11.2026 (2. Runde) · Auftraggeber: Marvin Kickner
+Umsetzungs-Spezifikation · Stand 29.11.2026 (4. Runde) · Auftraggeber: Marvin Kickner · Ausbaustufen 1 bis 3 umgesetzt
 
 Dieses Dokument ist die vollständige Grundlage für die Umsetzung. Es ist für eine KI oder einen Entwickler geschrieben, die ohne Rückfragen bauen sollen.
 
@@ -256,7 +256,7 @@ Abstimmungsfrist: Anträge zu Tag D bis 12:00 von D+1, Regelanträge 14 Tage (§
 
 ### 6.2 Ablauf (gilt für alle Arten)
 
-- Antrag stellen: über den Nieser (Einspruch) oder über die Kachel einer Person (Taschentuch, Anzeigen). Pflichtfeld: kurze Begründung (max. 280 Zeichen). Jeder Antrag bekommt ein Aktenzeichen.
+- Antrag stellen: Einspruch beim Nieser im Protokoll der Akten, alle anderen Anträge im Bereich „Antrag stellen“ der Akten (Person auswählen). Die Schilder auf Heute bleiben allein fürs Melden. Pflichtfeld: kurze Begründung (max. 280 Zeichen). Jeder Antrag bekommt ein Aktenzeichen.
 - **Stimmberechtigt:** alle aktiven, vereidigten Mitstreiter außer der betroffenen Person. Die Liste wird beim Erstellen des Antrags festgehalten (Snapshot). Wer danach dazukommt, ist nicht stimmberechtigt. Wer danach gesperrt oder gelöscht wird, fällt aus der Liste (auch bei Einstimmigkeit).
 - Hat ein Antrag weniger als 2 Stimmberechtigte, lässt die App ihn gar nicht erst stellen (§13.2) und erklärt, warum.
 - Die antragstellende Person ist stimmberechtigt (sofern nicht betroffen). Bei der Sabotage-Anzeige stimmt also die geschädigte Person mit.
@@ -335,7 +335,9 @@ Verwendung in der App:
 
 ## 8. Screens
 
-Mobile first (Handy hochkant), funktioniert auch am Desktop. Unten eine Tab-Leiste mit fünf Einträgen. Oben rechts: Arbeitsort-Umschalter und Profil.
+Mobile first (Handy hochkant), funktioniert auch am Desktop. Auf dem Handy unten eine Tab-Leiste mit fünf Einträgen, am Desktop (ab 900 px) liegt dieselbe Navigation in der gelben Kopfleiste. Oben rechts: Arbeitsort-Umschalter und Profil. Am Desktop zeigen Heute, Akten, Ruhmeshalle und Regelwerk zwei Spalten (Inhalt und Seitenleiste).
+
+**Design „Ortsschild“** (Entwurf B, ausgewählt am 29.11.2026): dunkler Asphalt-Hintergrund (`#232323`), gelbe Schilder (`#FFCF39`) mit schwarzem Rand, Überschriften und Zahlen in Barlow Condensed (Großbuchstaben), Fließtext in Barlow, „führt heute“ und die Schilder in Comic Neue. Jede Person ist auf Heute ein kleines Ortsschild (Name, schwarzer Balken, Punkte), die führende Person ein doppelt breites Schild. Symbole sind eigene SVGs (keine Emojis), Dialoge und Meldungen hell auf dunkel.
 
 | Screen | Inhalt | Hauptaktion |
 | --- | --- | --- |
@@ -430,6 +432,7 @@ Stand der Versionen: 28.11.2026, jeweils die neueste stabile Version, geprüft d
 | Tests | JUnit (BOM `org.junit:junit-bom`, Jupiter) + `kotlin-test` | 6.1.3 | Maven Central, `org.junit` |
 | htmx (Browser-Teil) | `htmx.min.js`, als Datei im JAR. Die Ktor-Module oben erzeugen nur die Attribute; das JavaScript, das sie im Browser ausführt, liefern sie nicht mit | 2.0.11 | GitHub-Release `bigskysoftware/htmx`, Asset `htmx.min.js` |
 | Schrift | Comic Neue Regular + Bold + BoldItalic (WOFF2), dazu `OFL.txt` | 2.51 | github.com/crozynski/comicneue (Ordner `Fonts/WebFonts`) |
+| Schrift | Barlow (400 bis 700) und Barlow Condensed (600 bis 800) als WOFF2, dazu `OFL.txt` | 1.422 | github.com/jpt/barlow, Tag 1.422 (Ordner `fonts/woff2`) |
 | Bilder | Java-eigenes ImageIO (JPEG/PNG lesen und schreiben), keine Zusatzbibliothek | JDK | – |
 
 Bewusst **nicht** verwendet: Docker oder andere Container (gibt es in keiner Form), WebJars (inoffizielle Umverpackung), Flyway, Connection-Pool-Bibliotheken, npm und Frontend-Build-Werkzeuge (kein Bundler), CDNs.
@@ -506,6 +509,8 @@ Ziel ist solider Grundschutz ohne Übertreibung:
 | 3. Gesetzgebung | Regelanträge (Ehrenregeln), Regelwerks-Versionen, Ruhmeshalle mit Kuriositäten, Nieser des Jahres mit Urkunde |
 | 4. Komfort (später) | Web-Push-Nachrichten für „Gesundheit!“ und Abstimmungen |
 
+Stand 29.11.2026: Stufen 1 bis 3 sind umgesetzt und getestet, Stufe 4 ist bewusst offen.
+
 Bewusst nicht enthalten: Nies-Erkennung per Mikrofon, Video-Upload, Chat, mehrere Gruppen pro Installation, Ligen zwischen Gruppen, Datenübernahme aus der alten App, Erfassung von Arbeitszeiten, Ändern bestehender Regeln per Antrag.
 
 ---
@@ -562,6 +567,13 @@ Bewusst nicht enthalten: Nies-Erkennung per Mikrofon, Video-Upload, Chat, mehrer
 - Eigener kleiner Migrator statt Flyway; htmx 2 (stabil) statt htmx 4 (Vorabversion).
 - Fat-JAR mit Shadow statt Ktor-Gradle-Plugin (das zieht Docker/Jib mit).
 - Kein npm. htmx-Attribute über die Ktor-Module `ktor-htmx-html`/`ktor-server-htmx` in der Kotlin-DSL; `htmx.min.js` kommt einmalig aus dem offiziellen GitHub-Release ins Repo.
+
+**29.11.2026, 4. Runde (Design und Fertigstellung)**
+
+- Drei Designvorschläge (Amtsstube, Ortsschild, Wartezimmer), gewählt: B „Ortsschild“, am Handy und am Desktop.
+- Schrift Barlow lokal eingebunden (OFL), Symbole als eigene SVGs statt Emojis.
+- Stufen 2 und 3 umgesetzt: Anträge und Abstimmungen, Abzeichen, Amtsblatt, Regelanträge mit Fassungen, Unterschrift unter neue Hauptfassungen, Ruhmeshalle, Nieser des Jahres mit Urkunde.
+- Anträge werden in den Akten gestellt, nicht über die Schilder auf Heute (die bleiben allein fürs Melden).
 
 ## Anhang B: Texte (Beispiele, erweiterbar)
 

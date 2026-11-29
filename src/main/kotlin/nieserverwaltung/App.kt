@@ -41,6 +41,8 @@ class App(val dataDir: Path, val clock: Clock) {
     val sneezes = SneezeService(this)
     val closing = DayClosing(this)
     val rules = RuleBook(this)
+    val requests = nieserverwaltung.service.RequestService(this)
+    val hall = nieserverwaltung.service.HallService(this)
 
     /** Erster Start: Gruppe, Regelwerk, Admin. Liefert das Initialpasswort, falls der Admin neu angelegt wurde. */
     fun bootstrap(): String? {
@@ -164,6 +166,11 @@ class Events {
 
     fun todayChanged() {
         flow.tryEmit("heute")
+    }
+
+    /** Akten (Anträge, Stimmen, Urteile) haben sich geändert. */
+    fun filesChanged() {
+        flow.tryEmit("akten")
     }
 }
 

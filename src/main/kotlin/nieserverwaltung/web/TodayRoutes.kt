@@ -1,19 +1,41 @@
 package nieserverwaltung.web
 
-import io.ktor.htmx.html.*
-import io.ktor.server.response.*
-import io.ktor.server.routing.*
-import kotlinx.html.*
+import io.ktor.htmx.html.hx
+import io.ktor.server.response.header
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RoutingContext
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.a
+import kotlinx.html.aside
+import kotlinx.html.button
+import kotlinx.html.div
+import kotlinx.html.h2
+import kotlinx.html.id
+import kotlinx.html.img
+import kotlinx.html.li
+import kotlinx.html.p
+import kotlinx.html.section
+import kotlinx.html.span
+import kotlinx.html.strong
+import kotlinx.html.ul
 import nieserverwaltung.App
 import nieserverwaltung.UserError
 import nieserverwaltung.domain.SneezeStatus
 import nieserverwaltung.domain.WitnessKind
-import nieserverwaltung.service.*
+import nieserverwaltung.service.ConfirmOutcome
+import nieserverwaltung.service.ReportOutcome
+import nieserverwaltung.service.SessionInfo
+import nieserverwaltung.service.Tile
+import nieserverwaltung.service.TodayView
 import java.time.format.DateTimeFormatter
-import java.util.*
+import java.util.Locale
 
-private val DAY_DE = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMAN)
-private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+val DAY_DE: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
+val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+val DATETIME_DE: DateTimeFormatter = DateTimeFormatter.ofPattern("d. MMMM, HH:mm", Locale.GERMAN)
 
 val SAYINGS = listOf(
     "Ihr Nieser wurde unter Aktenzeichen {nr} ordnungsgemäß erfasst.",
@@ -26,7 +48,7 @@ val SAYINGS = listOf(
 )
 
 /** Antwort einer Aktion: Inhalt für #dialog plus optionale Meldung (Toast) per OOB. */
-private suspend fun RoutingContext.action(refresh: Boolean, dialog: (FlowContent.() -> Unit)? = null, toast: (FlowContent.() -> Unit)? = null) {
+suspend fun RoutingContext.action(refresh: Boolean, dialog: (FlowContent.() -> Unit)? = null, toast: (FlowContent.() -> Unit)? = null) {
     if (refresh) call.response.header("HX-Trigger", "heute-geaendert")
     call.fragment {
         dialog?.invoke(this)
@@ -40,15 +62,15 @@ private suspend fun RoutingContext.action(refresh: Boolean, dialog: (FlowContent
     }
 }
 
-private fun FlowContent.toastBox(error: Boolean = false, autohide: Int = 6000, block: FlowContent.() -> Unit) {
+fun FlowContent.toastBox(error: Boolean = false, autohide: Int = 6000, block: FlowContent.() -> Unit) {
     div(if (error) "toast fehler" else "toast") {
-        attributes["role"] = "status"
+        attributes["role"] = if (error) "alert" else "status"
         attributes["data-autohide"] = autohide.toString()
         block()
     }
 }
 
-private suspend fun RoutingContext.errorToast(msg: String?) = action(false) { toastBox(error = true) { +(msg ?: "Fehler") } }
+suspend fun RoutingContext.errorToast(msg: String?) = action(false) { toastBox(error = true) { +(msg ?: "Fehler") } }
 
 fun Route.todayRoutes(app: App) {
     get("/heute") {
@@ -56,17 +78,14 @@ fun Route.todayRoutes(app: App) {
         val view = app.sneezes.today(s.user)
         call.html {
             page(app, "Heute", s, Tab.HEUTE, sse = true) {
-                section("heute") {
-                    h1("datum") { +DAY_DE.format(view.day) }
-                    div {
-                        id = "heute"
-                        attributes.hx {
-                            get = "/heute/inhalt"
-                            trigger = "heute-geaendert from:body"
-                            swap = "innerHTML"
-                        }
-                        todayContent(app, s, view)
+                div {
+                    id = "heute"
+                    attributes.hx {
+                        get = "/heute/inhalt"
+                        trigger = "heute-geaendert from:body"
+                        swap = "innerHTML"
                     }
+                    todayContent(app, s, view)
                 }
             }
         }
@@ -102,7 +121,7 @@ fun Route.todayRoutes(app: App) {
                             +(if (r.weight == 2) ": Doppelnieser. " else ": Nieser. ")
                             +SAYINGS.random().replace("{nr}", r.caseNo)
                         }
-                        if (r.jokerDowngraded) p("klein") { +"Der Doppelnieser-Joker ist heute schon verbraucht; verbucht als einfacher Nieser (§3.4.1)." }
+                        if (r.jokerDowngraded) p("klein") { +"Der Doppelnieser-Joker ist heute schon verbraucht. Verbucht als einfacher Nieser (§3.4.1)." }
                         if (r.unconfirmed) p("klein") { +"Wartet auf einen Zeugen (§3.3). Ohne Zeugen verfällt er um Mitternacht." }
                         button(type = ButtonType.button, classes = "knopf leise") {
                             attributes.hx {
@@ -170,6 +189,7 @@ private fun FlowContent.witnessDialog(title: String, question: String, url: Stri
         div("dialog") {
             attributes["role"] = "dialog"
             attributes["aria-modal"] = "true"
+            attributes["aria-label"] = title
             h2 { +title }
             p { +question; +" "; para("3.3"); +" "; para("12") }
             div("auswahl") {
@@ -189,134 +209,170 @@ private fun FlowContent.witnessDialog(title: String, question: String, url: Stri
     }
 }
 
-private fun buildJson(m: Map<String, String>): String =
+fun buildJson(m: Map<String, String>): String =
     m.entries.joinToString(",", "{", "}") { (k, v) -> "\"${k.jsonEsc()}\":\"${v.jsonEsc()}\"" }
 
 private fun String.jsonEsc() = replace("\\", "\\\\").replace("\"", "\\\"")
 
 fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
     val zone = app.zone()
-    if (view.friday13) {
-        div("banner katze") { +"🐈‍⬛ Freitag, der 13.: Jeder gültige Nieser zählt heute dreifach. "; para("6.4") }
-    }
-    if (view.birthdayNames.isNotEmpty()) {
-        div("banner torte") { +"🎂 Geburtstag: ${view.birthdayNames.joinToString()}. Jeder gültige Nieser zählt doppelt. "; para("6.4") }
+    val yesterday = view.day.minusDays(1)
+    val openRequests = app.requests.open().filter { it.day == null || it.day == view.day || it.day == yesterday }
+    val max = view.tiles.maxOfOrNull { it.score.points } ?: 0
+
+    div("heute-kopf") {
+        pageTitle("Heute", "${DAY_DE.format(view.day)} · vorläufig")
+        div("pillen") {
+            if (view.friday13) span("pille") { span("faktor") { +"×3" }; +" Freitag, der 13. "; para("6.4") }
+            if (view.birthdayNames.isNotEmpty()) span("pille") { span("faktor") { +"×2" }; +" Geburtstag: ${view.birthdayNames.joinToString()} "; para("6.4") }
+        }
     }
     if (!s.user.workHomeOffice && s.user.workOfficeId == null) {
         div("hinweis fehler") { +"Bitte wählen Sie oben Ihren Arbeitsort." }
     }
 
-    // Unbestätigte Nieser (Fall B, SPEC 5.3)
-    val others = view.pending.filter { it.sneezer.id != s.user.id }
-    val mine = view.pending.filter { it.sneezer.id == s.user.id }
-    if (others.isNotEmpty() || mine.isNotEmpty()) {
-        section("offen") {
-            h2 { +"Wartet auf Zeugen "; para("3.3") }
-            ul("liste") {
-                others.forEach { pend ->
-                    li("offen-eintrag") {
-                        avatar(pend.sneezer, 40)
-                        span("text") {
-                            strong { +pend.sneezer.name }
-                            +(" hat um ${TIME.format(pend.createdAt.atZone(zone))} geniest" + if (pend.weight == 2) " (doppelt)." else ".")
-                        }
-                        button(type = ButtonType.button, classes = "knopf gesundheit") {
-                            attributes.hx {
-                                post = "/nieser/${pend.id}/gesundheit"
-                                target = "#dialog"
-                            }
-                            +"Gesundheit!"
-                        }
+    div("spalten") {
+        section("hauptspalte") {
+            attributes["aria-label"] = "Mitstreiter"
+            // Unbestätigte Nieser (Fall B, SPEC 5.3)
+            view.pending.filter { it.sneezer.id != s.user.id }.forEach { pend ->
+                div("wartet") {
+                    avatar(pend.sneezer, 48)
+                    div("wartet-text") {
+                        span("gross") { +("${pend.sneezer.name} hat geniest" + if (pend.weight == 2) " (doppelt)" else "") }
+                        span("klein") { +"${TIME.format(pend.createdAt.atZone(zone))} · ${pend.caseNo} · wartet auf einen Zeugen " ; para("3.3") }
                     }
-                }
-                mine.forEach { pend ->
-                    li("offen-eintrag eigen") {
-                        span("text") { +"Ihr Nieser ${pend.caseNo} von ${TIME.format(pend.createdAt.atZone(zone))} wartet auf einen Zeugen." }
+                    button(type = ButtonType.button, classes = "knopf haupt gross") {
+                        attributes.hx {
+                            post = "/nieser/${pend.id}/gesundheit"
+                            target = "#dialog"
+                        }
+                        +"Gesundheit!"
                     }
                 }
             }
-        }
-    }
-
-    // Kacheln
-    div("kacheln") {
-        view.tiles.forEach { tile(it, s) }
-    }
-    p("bedienhinweis") { +"Tippen = Nieser melden · Lange drücken = Doppelnieser" }
-
-    // Legende mit §-Verweisen
-    details("legende") {
-        summary { +"Zeichenerklärung" }
-        ul {
-            li { img(src = "/schild/tag.svg", alt = "", classes = "krone-mini") { width = "36" }; +" Nieser des Tages (letzter abgeschlossener Tag) "; para("8.1") }
-            li { span("joker") { +"2×" }; +" Doppelnieser-Joker verfügbar, grau = verbraucht "; para("3.4.1") }
-            li { +"🎂 Geburtstag, Nieser zählen doppelt "; para("6.4") }
-            li { +"🐈‍⬛ Freitag, der 13., Nieser zählen dreifach "; para("6.4") }
-            li { +"⏳ Nieser ohne Zeugen, zählt noch nicht "; para("3.3") }
-            li { +"Punkte = gültige Nieser × Faktor, vorläufig bis zum Tagesabschluss "; para("6") ; +" "; para("7") }
-        }
-    }
-
-    // Protokoll des Tages
-    details("protokoll") {
-        summary { +"Protokoll heute (${view.protocol.size})" }
-        if (view.protocol.isEmpty()) {
-            p { +"Ruhe im Amt. Noch keine Vorkommnisse." }
-        } else {
-            table {
-                thead { tr { th { +"Az." }; th { +"Zeit" }; th { +"Wer" }; th { +"Gemeldet" }; th { +"Zeuge" }; th { +"Status" } } }
-                tbody {
-                    view.protocol.forEach { e ->
-                        tr {
-                            td { +e.caseNo }
-                            td { +TIME.format(e.time.atZone(zone)) }
-                            td { +e.sneezer; if (e.weight == 2) +" (2×)" }
-                            td { +e.reporter }
-                            td {
-                                +(e.witness ?: "–"); e.witnessKind?.let {
-                                if (it != WitnessKind.SAME_OFFICE) {
-                                    +" ("; +it.short; +")"
-                                }
+            view.pending.filter { it.sneezer.id == s.user.id }.forEach { pend ->
+                div("wartet eigen") {
+                    icon("uhr")
+                    span("wartet-text") { +"Ihr Nieser ${pend.caseNo} von ${TIME.format(pend.createdAt.atZone(zone))} wartet auf einen Zeugen." }
+                }
+            }
+            // Offene Abstimmungen
+            if (openRequests.isNotEmpty()) {
+                div("abstimmungen") {
+                    openRequests.forEach { r ->
+                        a("/akten#a${r.id}", classes = if (r.canVote(s.user)) "abstimmung offen-fuer-mich" else "abstimmung") {
+                            span("klein") { +r.caseNo }
+                            span("gross") {
+                                +(r.kind.title + (r.target?.let { ": ${it.name}" } ?: "") + (r.ruleTitle?.let { ": $it" } ?: ""))
                             }
-                            }
-                            td {
-                                +when {
-                                    e.status == SneezeStatus.ACTIVE && e.witness == null -> "unbestätigt"
-                                    e.status == SneezeStatus.ACTIVE -> "gültig"
-                                    e.status == SneezeStatus.EXPIRED -> "verfallen, ohne Zeugen"
-                                    e.status == SneezeStatus.STRUCK -> "gestrichen"
-                                    else -> "storniert"
-                                }
+                            span("klein") {
+                                +((if (r.canVote(s.user)) "Ihre Stimme fehlt · " else "") +
+                                    "${r.pending.size} ausstehend · bis ${DATETIME_DE.format(r.deadline.atZone(zone))}")
                             }
                         }
                     }
+                }
+            }
+
+            div("schilder") {
+                view.tiles.forEach { tile(it, s, leader = max > 0 && it.score.points == max) }
+            }
+            p("bedienhinweis") { +"Tippen = Nieser · Halten = Doppelnieser" }
+            p("bedienhinweis klein") { a("/akten#neu") { +"Antrag stellen (Einspruch, Taschentuch, Anzeige)" } }
+        }
+
+        aside("seitenspalte") {
+            attributes["aria-label"] = "Seitenleiste"
+            val crowned = view.tiles.filter { it.crown }
+            if (view.crownDay != null) {
+                section("tafel") {
+                    h2 { +(if (view.crownDay == yesterday) "Gestern" else "Zuletzt") }
+                    if (crowned.isEmpty()) {
+                        p("klein") { +"Kein Nieser des Tages. Ruhe im Amt." }
+                    } else {
+                        div("gestern") {
+                            img(src = "/schild/tag.svg", alt = "Nieser des Tages", classes = "schild-klein") { width = "120" }
+                            div {
+                                crowned.forEach { strong("gross") { +it.user.name }; +" " }
+                                p("klein") { +"Nieser des Tages ${if (view.crownDay == yesterday) "von gestern" else "vom " + view.crownDay}" ; +" "; para("8.1") }
+                            }
+                        }
+                    }
+                }
+            }
+            section("tafel") {
+                h2 { +"Protokoll heute" }
+                if (view.protocol.isEmpty()) {
+                    p("klein") { +"Ruhe im Amt. Noch keine Vorkommnisse." }
+                } else {
+                    ul("protokoll") {
+                        view.protocol.take(8).forEach { e ->
+                            li {
+                                span("zeit") { +TIME.format(e.time.atZone(zone)) }
+                                span("was") {
+                                    strong { +e.sneezer }
+                                    if (e.weight == 2) +" (2×)"
+                                    +when {
+                                        e.witness == null -> ", gemeldet von ${e.reporter}"
+                                        e.witnessKind == WitnessKind.SAME_OFFICE -> ", Zeuge ${e.witness} im Büro"
+                                        else -> ", Zeuge ${e.witness} (${e.witnessKind?.short})"
+                                    }
+                                }
+                                val (label, css) = when {
+                                    e.status == SneezeStatus.ACTIVE && e.witness == null -> "offen" to "status offen"
+                                    e.status == SneezeStatus.ACTIVE -> "gültig" to "status gueltig"
+                                    e.status == SneezeStatus.EXPIRED -> "verfallen" to "status aus"
+                                    e.status == SneezeStatus.STRUCK -> "gestrichen" to "status aus"
+                                    else -> "storniert" to "status aus"
+                                }
+                                span(css) { +label }
+                            }
+                        }
+                    }
+                    a("/akten#protokoll", classes = "mehr") { +"Alle Akten ansehen" }
                 }
             }
         }
     }
 }
 
-private fun FlowContent.tile(t: Tile, s: SessionInfo) {
+private fun FlowContent.tile(t: Tile, s: SessionInfo, leader: Boolean) {
     val u = t.user
-    button(type = ButtonType.button, classes = "kachel" + (if (u.id == s.user.id) " ich" else "") + (if (t.excluded) " gesperrt" else "")) {
+    val css = buildString {
+        append("schild")
+        if (leader) append(" fuehrt")
+        if (u.id == s.user.id) append(" ich")
+        if (t.excluded) append(" gesperrt")
+    }
+    button(type = ButtonType.button, classes = css) {
         attributes["data-melden"] = "/nieser/${u.id}"
         attributes["data-joker"] = if (t.jokerLeft) "1" else "0"
-        attributes["aria-label"] = "Nieser von ${u.name} melden"
+        attributes["aria-label"] = "Nieser von ${u.name} melden, ${t.score.points} Punkte"
         if (t.excluded) attributes["disabled"] = ""
-        if (t.crown) img(src = "/schild/tag.svg", alt = "Nieser des Tages", classes = "krone") { width = "56" }
-        avatar(u, 64)
-        span("name") { +u.name }
-        span("ort") { +t.place }
-        span("punkte") {
-            +t.score.points.toString()
-            if (t.score.factor > 1) span("faktor") { +" ×${t.score.factor}" }
+        if (t.crown) img(src = "/schild/tag.svg", alt = "Nieser des Tages", classes = "krone") { width = "64" }
+        span("schild-kopf") {
+            avatar(u, if (leader) 56 else 44)
+            span("name") { +u.name }
+            if (leader) span("punkte") { +t.score.points.toString(); if (t.score.factor > 1) span("faktor") { +" ×${t.score.factor}" } }
         }
-        span("symbole") {
-            span(if (t.jokerLeft) "joker" else "joker verbraucht") { +"2×" }
-            if (t.birthday) span { +"🎂" }
-            if (t.score.factor % 3 == 0) span { +"🐈‍⬛" }
-            if (t.pending > 0) span { +"⏳" }
-            if (t.excluded) span("ausgeschlossen") { +"AUSGESCHLOSSEN" }
+        span("balken") {}
+        span("schild-fuss") {
+            if (leader) {
+                span("fuehrt-text") { +"führt heute" }
+            } else {
+                span("punkte") { +t.score.points.toString(); if (t.score.factor > 1) span("faktor") { +" ×${t.score.factor}" } }
+            }
+            span("meta") {
+                +(if (u.id == s.user.id) "Sie · " else "")
+                +t.place
+                +" · "
+                span(if (t.jokerLeft) "joker" else "joker weg") { +(if (t.jokerLeft) "2× frei" else "2× verbraucht") }
+                if (t.birthday) { +" "; icon("torte") }
+                if (t.score.factor % 3 == 0) { +" "; icon("katze") }
+                if (t.pending > 0) { +" "; icon("uhr") }
+            }
+            if (t.excluded) span("ausgeschlossen") { +"AUSGESCHLOSSEN §5.2" }
         }
     }
 }

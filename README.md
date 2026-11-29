@@ -11,11 +11,13 @@ bestätigen, um Mitternacht wird der „Nieser des Tages“ gekürt. Alles kling
 Paragraphen), der Inhalt ist albern, das [Regelwerk](gesundheit-uebergabe/REGELWERK.md) wird trotzdem ernst genommen.
 Ein einziges Kotlin-JAR, eine SQLite-Datei, nichts vorab zu konfigurieren.
 
-| Heute                                     | Zeuge bestätigt                         | Verbucht                              |
-|-------------------------------------------|-----------------------------------------|---------------------------------------|
-| ![Heute](docs/images/heute.jpg)           | ![Zeugen-Dialog](docs/images/zeuge.jpg) | ![Verbucht](docs/images/verbucht.jpg) |
-| **Dienstausweis**                         | **Regelwerk**                           |                                       |
-| ![Dienstausweis](docs/images/ausweis.jpg) | ![Regelwerk](docs/images/regelwerk.jpg) |                                       |
+![Heute am Desktop](docs/images/desktop.jpg)
+
+| Heute | Zeuge bestätigt | Verbucht |
+|---|---|---|
+| ![Heute](docs/images/heute.jpg) | ![Zeugen-Dialog](docs/images/zeuge.jpg) | ![Verbucht](docs/images/verbucht.jpg) |
+| **Akten** | **Ruhmeshalle** | **Dienstausweis** |
+| ![Akten](docs/images/akten.jpg) | ![Ruhmeshalle](docs/images/ruhmeshalle.jpg) | ![Dienstausweis](docs/images/ausweis.jpg) |
 
 ## Funktionen
 
@@ -24,7 +26,13 @@ Ein einziges Kotlin-JAR, eine SQLite-Datei, nichts vorab zu konfigurieren.
   „Gesundheit!“ der anderen
 - Standorte und Büros, Home-Office, Arbeitsort mit einem Tap umschalten
 - Punkte nach §6: Freitag, der 13. dreifach, Geburtstag doppelt, Taschentuch-Status halbiert
-- Tagesabschluss nach Mitternacht mit Krone für den „Nieser des Tages“
+- Akten mit Abstimmungen: Einspruch, Taschentuch-Status, Anzeige wegen Sabotage oder Betrug (mit Ausschluss), wer
+  noch nicht abgestimmt hat, ist für alle sichtbar, Urteile mit Stempel
+- Tagesabschluss nach Mitternacht (bei offenen Anträgen spätestens 12 Uhr) mit Krone für den „Nieser des Tages“,
+  Abzeichen „Nieser der Woche“ und „Nieser des Monats“
+- Amtsblatt mit einer Ausgabe pro Tag, Ruhmeshalle mit Jahreswertung und Kuriositäten
+- Nieser des Jahres, sobald er rechnerisch feststeht, mit Urkunde zum Drucken und als SVG oder PNG
+- Neue Regeln per Antrag: einstimmig, die Ja-Stimme ist die Unterschrift, angehängt als eigener Paragraph ab §14
 - Pflicht-Vereidigung beim ersten Login: Antrag, Regelwerk als Karten, Kontrollfrage, Unterschrift, Schwur-Knopf
 - Dienstausweis mit Ausweisnummer und Dienstsiegel, Nasen-Avatare oder eigenes Foto
 - Live-Aktualisierung bei allen offenen Geräten (Server-Sent Events), installierbar als App
@@ -33,8 +41,8 @@ Ein einziges Kotlin-JAR, eine SQLite-Datei, nichts vorab zu konfigurieren.
 
 ## Stand
 
-Ausbaustufe 1 (minimal spielbar) ist fertig. Akten mit Einsprüchen, Amtsblatt und Ruhmeshalle folgen in den Stufen 2
-und 3 der [Spezifikation](gesundheit-uebergabe/SPEC.md) und sind bis dahin als „nicht besetzte Referate“ sichtbar.
+Die Ausbaustufen 1 bis 3 der [Spezifikation](gesundheit-uebergabe/SPEC.md) sind fertig. Offen ist nur Stufe 4
+(Push-Nachrichten), die die Spezifikation bewusst auf später legt.
 
 ## Schnellstart
 
@@ -54,7 +62,7 @@ und hinter einem Reverse-Proxy siehe [Betrieb](docs/betrieb.md).
 
 ## Dokumentation
 
-- [Bedienung](docs/bedienung.md): Melden, Zeugen, Punkte, Vereidigung, Verwaltung
+- [Bedienung](docs/bedienung.md): Melden, Zeugen, Punkte, Anträge, Ruhmeshalle, Vereidigung, Verwaltung
 - [Betrieb](docs/betrieb.md): Start-Argumente, systemd, Reverse-Proxy, Backup, Update
 - [Sicherheit](docs/sicherheit.md): was die App schützt und was der Betreiber tun sollte
 - [Entwicklung](docs/entwicklung.md): Bauen, Tests, Release, Abhängigkeiten, Projektaufbau, Endpunkte
@@ -72,5 +80,5 @@ von mir angeleitet, getestet und geprüft.
 
 ## Lizenz
 
-[MIT](LICENSE), Copyright (c) 2026 Marvin Kickner. Eingebundene Fremdkomponenten (htmx, Comic Neue und die
-Bibliotheken im JAR) behalten ihre eigenen Lizenzen, siehe [Lizenzen](docs/lizenzen.md).
+[MIT](LICENSE), Copyright (c) 2026 Marvin Kickner. Eingebundene Fremdkomponenten (htmx, die Schriften Barlow und
+Comic Neue und die Bibliotheken im JAR) behalten ihre eigenen Lizenzen, siehe [Lizenzen](docs/lizenzen.md).
