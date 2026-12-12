@@ -48,6 +48,8 @@ object Users : Table("app_user") {
     val workHomeOffice = bool("work_home_office")
     val badgeNo = integer("badge_no").nullable()
     val swornAt = long("sworn_at").nullable()
+    /** Vermerk „Nimmt es nicht so genau“ (SPEC 4, Kontrollfragen). */
+    val careless = bool("careless").default(false)
     val createdAt = long("created_at")
     override val primaryKey = PrimaryKey(id)
 }

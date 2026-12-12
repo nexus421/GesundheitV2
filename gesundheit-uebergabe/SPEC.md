@@ -109,7 +109,7 @@ Schritte:
    - Geburtstag (freiwillig, nur Tag und Monat, kein Jahr). Hinweistext: „Für den Geburtstagsbonus (§6.4). Keine Angabe = kein Bonus. Ändern kann es später nur die Amtsleitung.“
    - Darunter ein winziges, absurd langes Kleingedrucktes als Gag (Anhang B).
 2. **Das Regelwerk.** Die Paragraphen der aktuellen Fassung (inkl. Ehrenregeln) als Karten zum Durchwischen (oder Weiter-Knopf). Wer schneller als 1 Sekunde pro Karte weiterklickt, bekommt den Stempel „GELESEN?! NA GUT.“ (nur Gag, kein Zwang). Die Karte §1 lässt sich erst nach 2 Sekunden weiterklicken.
-3. **Die Kontrollfrage.** Eine Frage, zwei Antworten, z. B. „Sie schnupfen Druckerstaub und niesen. Zählt das?“ → „Nein“ / „Ja, ich bin ein Schuft“. Falsche Antwort: Spott-Text, dann geht es trotzdem weiter.
+3. **Die Kontrollfragen.** Zwei zufällige Fragen aus einem Pool von vier (`domain/Quiz.kt`, Anhang B), je drei Antworten in zufälliger Reihenfolge. Weiter geht es erst, wenn beide richtig beantwortet sind. Eine falsche Antwort wird durchgestrichen und gesperrt, dazu „Falsch. Lesen Sie §… nochmal.“ Wer mindestens einmal falsch lag, bekommt dauerhaft den Stempel „NIMMT ES NICHT SO GENAU“ auf dem Dienstausweis (`app_user.careless`). Nur die Amtsleitung kann ihn in der Verwaltung löschen. Die Prüfung läuft im Browser, das Formular meldet den Vermerk mit (§1 genügt). Die Fragen kommen nur bei der ersten Vereidigung, nicht bei einer neuen Hauptfassung.
 4. **Die Unterschrift.** Unterschriftsfeld (Canvas, Finger oder Maus), darf nicht leer sein. Danach Knopf „Ich schwöre beim Spirit of the Game“, der **3 Sekunden gedrückt gehalten** werden muss (Fortschrittsring). Loslassen vorher: „Das war ein Doppelnieser. Nochmal.“
 5. **Der Dienstausweis.** Stempel „VEREIDIGT“-Animation, Anzeige des Nieser-Ausweises: Avatar, Anzeigename, Ausweisnummer (fortlaufend, z. B. `NV-0007`), Datum, Regelwerks-Version. Eintrag im Amtsblatt: „Neuzugang vereidigt: Name“.
 
@@ -130,7 +130,7 @@ Gespeichert wird: Profil, Unterschrift (PNG der Canvas-Zeichnung) mit Zeitstempe
 
 - Heute-Screen zeigt eine Kachel pro aktivem Mitstreiter (Avatar, Name, Büro-Kürzel, heutiger Punktestand, Symbole: Krone, Stempelkarte, Taschentuch, Katze, Geburtstagstorte, Ausschluss-Siegel).
 - **Tap auf eine Kachel** = Nieser dieser Person melden. **Jeder darf für jeden melden**, auch für sich selbst.
-- **Langes Drücken (≥ 600 ms)** = Doppelnieser melden (§3.4.1). Er zählt als ein Nieser und gibt, sobald er gültig ist, einen Stempel. Kein Tageslimit. Die Kachel zeigt den Stand der Stempelkarte („Karte 3/5“).
+- **Langes Drücken (≥ 600 ms)** = Doppel- oder Mehrfachnieser melden (§3.4.1), ein Stempel unabhängig von der Anzahl. Er zählt als ein Nieser und gibt, sobald er gültig ist, einen Stempel. Kein Tageslimit. Die Kachel zeigt den Stand der Stempelkarte („Karte 3/5“).
 - Rückmeldung: Stempel „VERBUCHT“ auf der Kachel, Toast mit Aktenzeichen (`JJJJ/laufende Nummer`, z. B. `2026/0815`) und zufälligem Amtsspruch.
 - **Rückgängig:** 10 Sekunden lang zeigt der Toast „Rückgängig“. Nur die meldende Person kann das. Der Nieser wird dann endgültig gelöscht (ein Doppelnieser mit seinem Stempel). Danach ist eine Korrektur nur per Einspruch möglich.
 - Nieser können nur für den laufenden Tag gemeldet werden, Zeitstempel = jetzt. Kein Nachtragen für vergangene Tage (§11.3).
@@ -389,7 +389,8 @@ user(id, username UNIQUE, password_hash, must_change_password BOOL,
      display_name UNIQUE NULL, avatar_kind ENUM(PHOTO, NOSE) NULL, avatar_ref NULL,
      birth_month NULL, birth_day NULL,                     -- kein Geburtsjahr
      work_office_id NULL, work_home_office BOOL,
-     badge_no NULL, sworn_at NULL, created_at)
+     badge_no NULL, sworn_at NULL, created_at,
+     careless BOOL)                                         -- Vermerk „Nimmt es nicht so genau“
 session(id, user_id, token_hash, csrf_token, created_at, expires_at, last_seen_at)
 rule_version(id, version TEXT "3.0", major INT, minor INT, text_markdown, valid_from,
              created_by_request_id NULL)
@@ -618,4 +619,11 @@ Urkunde: „Diese Urkunde wurde maschinell erstellt und ist ohne Unterschrift g�
 
 Antrag mit zu wenigen Stimmberechtigten: „Für diesen Antrag fehlt das Quorum (§13.2). Bitte vermehren Sie zunächst die Belegschaft.“
 
-Kontrollfrage: „Sie schnupfen Druckerstaub und niesen. Zählt das?“ → „Nein“ (richtig: „Korrekt. Sie sind bereit.“) / „Ja, ich bin ein Schuft“ (falsch: „Notiert. Wir behalten Sie im Auge.“)
+Kontrollfragen (richtige Antwort zuerst):
+
+- „Sie niesen, im Raum ist nur ein Besucher. Zählt das?“ → „Nein, Gäste sind keine Zeugen“ / „Ja, Zeuge ist Zeuge“ / „Ja, wenn er unterschreibt“ (§3.3)
+- „Sie niesen im Home-Office. Wann zählt das?“ → „Nur, wenn Mitstreiter es live per Video sehen“ / „Immer“ / „Nie“ (§12)
+- „Ein Kollege hält Ihnen die Nase zu, der Nieser bleibt aus. Was gilt?“ → „Ich bekomme trotzdem einen Punkt, er verliert einen“ / „Pech gehabt“ / „Er bekommt meinen Punkt“ (§5.1)
+- „Sie haben gestern vergessen, einen Nieser einzutragen. Was nun?“ → „Er zählt nicht mehr“ / „Ich trage ihn heute nach“ / „Die Amtsleitung trägt ihn nach“ (§11.3)
+
+Richtig: „Korrekt.“ Falsch: „Falsch. Lesen Sie §… nochmal.“ Vermerk auf dem Ausweis: „NIMMT ES NICHT SO GENAU“.

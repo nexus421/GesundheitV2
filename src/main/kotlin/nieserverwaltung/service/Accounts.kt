@@ -46,6 +46,8 @@ data class OathData(
     val birthMonth: Int?,
     val birthDay: Int?,
     val signaturePng: ByteArray,
+    /** Mindestens eine falsche Antwort bei den Kontrollfragen (SPEC 4). */
+    val careless: Boolean = false,
 )
 
 class Accounts(private val app: App) {
@@ -252,6 +254,7 @@ class Accounts(private val app: App) {
                 it[workHomeOffice] = d.homeOffice
                 it[badgeNo] = badge
                 it[swornAt] = now
+                it[careless] = d.careless
             }
             Signatures.insert {
                 it[userId] = user.id
@@ -411,6 +414,11 @@ class Accounts(private val app: App) {
             }
         }
         app.events.todayChanged()
+    }
+
+    /** Löscht den Vermerk „Nimmt es nicht so genau“. Nur die Amtsleitung (SPEC 4). */
+    fun clearCareless(target: Int) = db.write {
+        Users.update({ Users.id eq target }) { it[careless] = false }
     }
 
     fun setAdmin(target: Int, admin: Boolean) = db.write {

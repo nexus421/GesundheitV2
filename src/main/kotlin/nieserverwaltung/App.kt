@@ -107,6 +107,8 @@ data class User(
     val badgeNo: Int?,
     val swornAt: Long?,
     val createdAt: Long,
+    /** Vermerk „Nimmt es nicht so genau“ (SPEC 4). */
+    val careless: Boolean = false,
 ) {
     val isAdmin get() = role == Role.ADMIN
     val isActive get() = status == UserStatus.ACTIVE
@@ -138,6 +140,7 @@ data class User(
             badgeNo = r[Users.badgeNo],
             swornAt = r[Users.swornAt],
             createdAt = r[Users.createdAt],
+            careless = r[Users.careless],
         )
     }
 }

@@ -210,3 +210,22 @@ class ConfigTest {
         assertTrue(Config.parse(arrayOf("--version")).version)
     }
 }
+
+class QuizTest {
+    @Test fun `vier Fragen mit je einer richtigen und zwei falschen Antworten (SPEC 4)`() {
+        assertEquals(4, Quiz.POOL.size)
+        Quiz.POOL.forEach { q ->
+            assertEquals(2, q.wrong.size, q.text)
+            assertTrue(q.correct !in q.wrong, q.text)
+            assertTrue(q.paragraph.isNotBlank(), q.text)
+        }
+    }
+
+    @Test fun `gezogen werden zwei verschiedene Fragen`() {
+        repeat(20) { seed ->
+            val d = Quiz.draw(kotlin.random.Random(seed))
+            assertEquals(2, d.size)
+            assertEquals(2, d.map { it.text }.toSet().size)
+        }
+    }
+}

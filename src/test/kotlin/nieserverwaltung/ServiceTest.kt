@@ -25,6 +25,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -68,10 +69,10 @@ class Fixture(start: ZonedDateTime = ZonedDateTime.of(2026, 11, 27, 9, 0, 0, 0, 
         admin = reload(admin); kim = reload(kim); lou = reload(lou)
     }
 
-    fun swear(id: Int, name: String, office: Int, birth: Pair<Int, Int>? = null): User =
+    fun swear(id: Int, name: String, office: Int, birth: Pair<Int, Int>? = null, careless: Boolean = false): User =
         app.accounts.swear(
             app.accounts.byId(id)!!,
-            OathData(name, "NOSE", null, 1, office, false, birth?.first, birth?.second, sig),
+            OathData(name, "NOSE", null, 1, office, false, birth?.first, birth?.second, sig, careless),
         )
 
     fun reload(u: User) = app.accounts.byId(u.id)!!
@@ -208,6 +209,17 @@ class ServiceTest {
         app.closing.closeDue()
         val head = app.db.read { nieserverwaltung.db.Gazettes.selectAll().single()[nieserverwaltung.db.Gazettes.headline] }
         assertEquals("Stempelkarte eingelöst: Kim sichert sich den Tagessieg", head)
+    }
+
+    @Test fun `falsche Kontrollantwort gibt einen dauerhaften Vermerk, nur die Amtsleitung loescht ihn`() {
+        assertFalse(f.kim.careless)
+        val offices = app.places.list().offices.associateBy { it.name }
+        app.accounts.create("rita", "startpasswort1")
+        val id = app.accounts.all().first { it.username == "rita" }.id
+        val rita = f.swear(id, "Rita", offices.getValue("Büro 1").id, careless = true)
+        assertTrue(rita.careless)
+        app.accounts.clearCareless(rita.id)
+        assertFalse(f.reload(rita).careless)
     }
 
     @Test fun `Rueckgaengig nur Melder, nur kurz`() {

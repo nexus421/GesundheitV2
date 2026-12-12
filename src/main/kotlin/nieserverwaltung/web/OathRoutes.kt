@@ -40,6 +40,7 @@ import kotlinx.io.readByteArray
 import nieserverwaltung.App
 import nieserverwaltung.User
 import nieserverwaltung.UserError
+import nieserverwaltung.domain.Quiz
 import nieserverwaltung.service.Images
 import nieserverwaltung.service.OathData
 import nieserverwaltung.service.RuleBlock
@@ -96,6 +97,7 @@ fun Route.oathRoutes(app: App) {
                 birthMonth = month,
                 birthDay = day,
                 signaturePng = Images.signature(fields["unterschrift"].orEmpty()),
+                careless = fields["ungenau"] == "1",
             )
             val u = app.accounts.swear(s.user, data)
             call.response.header("HX-Retarget", "#amtsstube")
@@ -211,14 +213,24 @@ private fun FlowContent.oathForm(app: App, s: nieserverwaltung.service.SessionIn
             fieldSet("schritt") {
                 attributes["data-schritt"] = "3"
                 attributes["hidden"] = ""
-                legend { +"3 · Die Kontrollfrage" }
-                p("frage") { +"Sie schnupfen Druckerstaub und niesen. Zählt das?" }
-                div("aktionen") {
-                    button(type = ButtonType.button, classes = "knopf") { attributes["data-antwort"] = "richtig"; +"Nein" }
-                    button(type = ButtonType.button, classes = "knopf") { attributes["data-antwort"] = "falsch"; +"Ja, ich bin ein Schuft" }
+                legend { +"3 · Die Kontrollfragen" }
+                p { +"Wer falsch antwortet, darf es nochmal versuchen. Der Vermerk auf dem Dienstausweis bleibt." }
+                hiddenInput(name = "ungenau") { id = "ungenau"; value = "0" }
+                Quiz.draw().forEach { q ->
+                    div("quizfrage") {
+                        p("frage") { +q.text }
+                        div("auswahl") {
+                            (q.wrong.map { it to false } + (q.correct to true)).shuffled().forEach { (text, right) ->
+                                button(type = ButtonType.button, classes = "knopf") {
+                                    attributes["data-antwort"] = if (right) "richtig" else "falsch"
+                                    +text
+                                }
+                            }
+                        }
+                        p("antwort richtig") { attributes["hidden"] = ""; +"Korrekt." }
+                        p("antwort falsch") { attributes["hidden"] = ""; +"Falsch. Lesen Sie "; para(q.paragraph); +" nochmal." }
+                    }
                 }
-                p("antwort richtig") { attributes["hidden"] = ""; +"Korrekt. Sie sind bereit." }
-                p("antwort falsch") { attributes["hidden"] = ""; +"Notiert. Wir behalten Sie im Auge." }
                 div("aktionen") { button(type = ButtonType.button, classes = "knopf haupt") { attributes["data-weiter"] = ""; attributes["hidden"] = ""; +"Weiter" } }
             }
             // Schritt 4: Unterschrift und Schwur
@@ -293,6 +305,7 @@ fun FlowContent.badgeCard(app: App, u: User, fresh: Boolean) {
                 p { +"Ausweisnummer: "; strong { +(u.badge ?: "–") } }
                 u.swornAt?.let { p { +"Vereidigt am ${DATE_DE.format(Instant.ofEpochMilli(it).atZone(app.zone()))}" } }
                 p { +"Regelwerk Fassung ${app.rules.current().version}" }
+                if (u.careless) div("vermerk") { stamp("NIMMT ES NICHT SO GENAU") }
             }
             img(src = "/dienstsiegel.svg", alt = "Dienstsiegel", classes = "siegel") { width = "96"; height = "96" }
         }

@@ -340,13 +340,23 @@
       else showStep(3);
     });
 
-    // Schritt 3: Kontrollfrage
+    // Schritt 3: Kontrollfragen. Falsche Antworten werden gesperrt und hinterlassen den Vermerk.
     form.addEventListener('click', (e) => {
       const a = e.target.closest('[data-antwort]');
       if (!a) return;
+      const q = a.closest('.quizfrage');
+      $$('.antwort', q).forEach((p) => { p.hidden = !p.classList.contains(a.dataset.antwort); });
+      if (a.dataset.antwort === 'richtig') {
+        q.classList.add('geloest');
+        a.classList.add('richtig');
+        $$('[data-antwort]', q).forEach((b) => { b.disabled = true; });
+      } else {
+        a.disabled = true;
+        a.classList.add('falsch');
+        $('#ungenau', form).value = '1';
+      }
       const fs = a.closest('fieldset');
-      $$('.antwort', fs).forEach((p) => { p.hidden = !p.classList.contains(a.dataset.antwort); });
-      $('[data-weiter]', fs).hidden = false;
+      $('[data-weiter]', fs).hidden = $$('.quizfrage', fs).some((x) => !x.classList.contains('geloest'));
     });
 
     // Fehler vom Server mit Schrittangabe: dorthin springen

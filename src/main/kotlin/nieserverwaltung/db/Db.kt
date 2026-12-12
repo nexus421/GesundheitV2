@@ -46,7 +46,7 @@ class Db(file: Path) {
  */
 object Migrator {
     /** Reihenfolge ist verbindlich. Neue Dateien nur hinten anhängen. */
-    val FILES = listOf("V001__start.sql", "V002__stempelkarte.sql")
+    val FILES = listOf("V001__start.sql", "V002__stempelkarte.sql", "V003__vermerk.sql")
 
     fun migrate(c: Connection, files: List<Pair<String, String>> = FILES.map { it to load(it) }) {
         c.createStatement().use {

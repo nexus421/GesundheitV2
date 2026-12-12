@@ -12,10 +12,13 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import nieserverwaltung.service.Images
 import nieserverwaltung.web.module
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -125,6 +128,15 @@ class WebTest {
         }
         assertTrue(mit.bodyAsText().contains("EINGELÖST"))
         assertEquals(6, f.app.sneezes.today(f.kim).tiles.first { it.user.id == f.kim.id }.score.points)
+    }
+
+    @Test fun `Vermerk steht auf dem Ausweis`() = testApplication {
+        setup()
+        val (cookie, _) = loginKim()
+        val client = createClient { followRedirects = false }
+        assertFalse(client.get("/ausweis") { header(HttpHeaders.Cookie, cookie) }.bodyAsText().contains("NIMMT ES NICHT SO GENAU"))
+        f.app.db.write { nieserverwaltung.db.Users.update({ nieserverwaltung.db.Users.id eq f.kim.id }) { it[nieserverwaltung.db.Users.careless] = true } }
+        assertTrue(client.get("/ausweis") { header(HttpHeaders.Cookie, cookie) }.bodyAsText().contains("NIMMT ES NICHT SO GENAU"))
     }
 
     @Test fun `neue Seiten erreichbar, Urkunde erst mit Jahressieger`() = testApplication {

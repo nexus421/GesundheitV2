@@ -91,6 +91,7 @@ fun Route.adminRoutes(app: App) {
         post("/konto/sperren") { act("konten") { s, p -> selfGuard(s, p.id()); app.accounts.setLocked(p.id(), true); "Account gesperrt, alle Sitzungen beendet." } }
         post("/konto/entsperren") { act("konten") { _, p -> app.accounts.setLocked(p.id(), false); "Account entsperrt." } }
         post("/konto/loeschen") { act("konten") { s, p -> selfGuard(s, p.id()); app.accounts.delete(p.id()); "Account gelöscht (anonymisiert)." } }
+        post("/konto/vermerk") { act("konten") { _, p -> app.accounts.clearCareless(p.id()); "Vermerk gelöscht." } }
         post("/konto/admin") {
             act("konten") { s, p ->
                 val give = p["admin"] == "1"
@@ -252,6 +253,7 @@ private fun FlowContent.accountRow(s: SessionInfo, u: User, places: PlaceList) {
             else if (u.id != s.user.id) simple("sperren", "Sperren", "${u.username} sperren?")
             if (u.isAdmin && u.id != s.user.id) simple("admin", "Admin-Rolle entziehen", extra = mapOf("admin" to "0"))
             if (!u.isAdmin) simple("admin", "Zur Amtsleitung machen", "${u.username} Admin-Rechte geben?", mapOf("admin" to "1"))
+            if (u.careless) simple("vermerk", "Vermerk „Nimmt es nicht so genau“ löschen", "Vermerk für ${u.username} löschen?")
             if (u.id != s.user.id) simple("loeschen", "Löschen", "${u.username} wirklich löschen? Der Account wird anonymisiert; das lässt sich nicht rückgängig machen.", danger = true)
             form(action = "/verwaltung/konto/geburtstag", method = FormMethod.post, classes = "zeile-formular") {
                 csrf(s)

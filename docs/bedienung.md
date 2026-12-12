@@ -7,7 +7,8 @@ fest. Danach folgt die Vereidigung, ohne sie ist keine andere Seite erreichbar:
 
 1. Antrag auf Zulassung: Anzeigename, Avatar (Nase oder Foto), Arbeitsort, freiwillig der Geburtstag ohne Jahr.
 2. Das Regelwerk als Karten. Bei §1 geht es erst nach zwei Sekunden weiter.
-3. Die Kontrollfrage.
+3. Zwei Kontrollfragen zum Regelwerk. Weiter geht es erst mit der richtigen Antwort. Wer dabei einmal falsch liegt,
+   bekommt dauerhaft den Stempel „NIMMT ES NICHT SO GENAU“ auf den Dienstausweis.
 4. Unterschrift im Feld, dann den Schwur-Knopf drei Sekunden gedrückt halten.
 
 Wer abbricht, beginnt beim nächsten Login von vorn. Am Ende steht der Dienstausweis mit Ausweisnummer.
@@ -20,7 +21,7 @@ Zeitzone, erster Standort und erstes Büro.
 Eine Kachel pro Mitstreiter, sortiert nach heutigen Punkten.
 
 - Tippen meldet einen Nieser dieser Person, auch den eigenen.
-- Lange drücken (600 ms) meldet einen Doppelnieser (§3.4.1). Er zählt als ein Nieser und gibt einen Stempel, sobald
+- Lange drücken (600 ms) meldet einen Doppel- oder Mehrfachnieser (§3.4.1). Er zählt als ein Nieser und gibt einen Stempel, sobald
   er bezeugt ist. Jede Kachel zeigt den Stand der Stempelkarte, etwa „Karte 3/5“.
 - Nach dem Melden erscheint die Meldung mit Aktenzeichen. Zehn Sekunden lang kann die meldende Person ihn rückgängig
   machen.
@@ -119,7 +120,8 @@ Jedes kleine „§“ in der App springt zur zugehörigen Regel.
 Über Dienstausweis, Verwaltung:
 
 - Accounts anlegen (ohne Startpasswort wird eines erzeugt und einmal angezeigt), sperren, entsperren, löschen,
-  Passwort zurücksetzen, Geburtstag setzen, Admin-Rolle geben oder nehmen. Mindestens ein aktiver Admin bleibt immer.
+  Passwort zurücksetzen, Geburtstag setzen, Admin-Rolle geben oder nehmen, den Vermerk „Nimmt es nicht so genau“
+  löschen. Mindestens ein aktiver Admin bleibt immer.
 - Gelöschte Accounts werden anonymisiert, ihre Nieser und Siege bleiben als „Ehemalige(r) Mitstreiter(in) #n“.
 - Standorte und Büros anlegen und umbenennen. Löschen geht nur, wenn niemand dort arbeitet und keine Nieser darauf
   verweisen.
