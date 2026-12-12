@@ -47,7 +47,8 @@ Dependabot vor bekannten Lücken in Bibliotheken warnt.
 Alle direkten Versionen stehen in [gradle/libs.versions.toml](../gradle/libs.versions.toml). Abhängigkeiten kommen
 nur aus Maven Central, Plugins nur aus dem Gradle Plugin Portal (`settings.gradle.kts`). Jede Datei, auch transitive,
 ist mit SHA-256 in [gradle/verification-metadata.xml](../gradle/verification-metadata.xml) festgehalten. Eine
-abweichende Prüfsumme bricht den Build ab. Quellen- und Javadoc-JARs sind ausgenommen, die lädt nur die IDE.
+abweichende Prüfsumme bricht den Build ab. Quellen- und Javadoc-JARs sowie die Gradle-Quellen (`gradle-<version>-src.zip`)
+sind ausgenommen, die lädt nur die IDE beim Sync.
 
 Nach einer Versionsänderung die Prüfsummen neu schreiben und den Diff ansehen. Das geht mit einem leeren Gradle-Cache
 wie auf dem CI-Runner. Ein gefüllter Cache überspringt Metadaten (etwa BOMs), die die CI dann doch lädt und ohne
