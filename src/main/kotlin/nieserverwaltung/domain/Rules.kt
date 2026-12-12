@@ -7,9 +7,10 @@ import java.time.Year
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Feste Werte der Regelwerks-Fassung 2.0 (SPEC 6.4). Nicht per Antrag änderbar. */
-object Regelwerk20 {
-    const val DOPPEL_JOKER_PRO_TAG = 1
+/** Feste Werte der Regelwerks-Fassung 3.0 (SPEC 6.4). Nicht per Antrag änderbar. */
+object Regelwerk30 {
+    /** Stempel pro Karte (§3.4.1), wenn `--stempelkarte` nichts anderes sagt. */
+    const val STEMPELKARTE_STANDARD = 5
     const val TASCHENTUCH_TEILER = 2
     const val FREITAG13_FAKTOR = 3
     const val GEBURTSTAG_FAKTOR = 2
@@ -32,7 +33,7 @@ object Calendar {
 
     /** Ende der Abstimmungsfrist für Anträge zu Tag [d] (§13.5): 12:00 am Folgetag. */
     fun dayRequestDeadline(d: LocalDate, zone: ZoneId): ZonedDateTime =
-        d.plusDays(1).atTime(Regelwerk20.TAGESANTRAG_FRIST).atZone(zone)
+        d.plusDays(1).atTime(Regelwerk30.TAGESANTRAG_FRIST).atZone(zone)
 
     /** Gültiges Tagesdatum? Für die Geburtstags-Eingabe ohne Jahr (29.02. erlaubt). */
     fun isValidMonthDay(month: Int, day: Int): Boolean =

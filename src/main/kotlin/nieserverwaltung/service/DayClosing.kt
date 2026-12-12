@@ -11,9 +11,10 @@ import nieserverwaltung.db.Offices
 import nieserverwaltung.db.Requests
 import nieserverwaltung.db.RuleVersions
 import nieserverwaltung.db.Sneezes
+import nieserverwaltung.db.StampRedemptions
 import nieserverwaltung.db.Users
 import nieserverwaltung.domain.Calendar
-import nieserverwaltung.domain.Regelwerk20
+import nieserverwaltung.domain.Regelwerk30
 import nieserverwaltung.domain.Scoring
 import nieserverwaltung.domain.SneezeStatus
 import org.jetbrains.exposed.v1.core.and
@@ -139,10 +140,10 @@ class DayClosing(private val app: App) {
     /** Abzeichen (SPEC 5.8): jeder 5. Tagessieg eine Woche, jede 4. Woche ein Monat. Tagessiege bleiben. */
     private fun awardBadges(userId: Int, d: LocalDate, now: Long): List<Pair<Int, String>> {
         val out = mutableListOf<Pair<Int, String>>()
-        if (count(userId, "DAY", d.year) % Regelwerk20.WOCHE_SCHWELLE == 0) {
+        if (count(userId, "DAY", d.year) % Regelwerk30.WOCHE_SCHWELLE == 0) {
             award(userId, "WEEK", d, now)
             out += userId to "WEEK"
-            if (count(userId, "WEEK", d.year) % Regelwerk20.MONAT_SCHWELLE == 0) {
+            if (count(userId, "WEEK", d.year) % Regelwerk30.MONAT_SCHWELLE == 0) {
                 award(userId, "MONTH", d, now)
                 out += userId to "MONTH"
             }
@@ -185,7 +186,8 @@ class DayClosing(private val app: App) {
         val name = { id: Int -> users[id]?.name ?: "?" }
         val valid = Sneezes.selectAll().where { Sneezes.day eq ds }
             .filter { it[Sneezes.status] == SneezeStatus.ACTIVE.name && it[Sneezes.witnessId] != null }
-        val total = valid.sumOf { it[Sneezes.weight] }
+        val total = valid.size
+        val redeemers = StampRedemptions.selectAll().where { StampRedemptions.day eq ds }.map { it[StampRedemptions.userId] }.toSet()
         val struck = Requests.selectAll().where { (Requests.day eq ds) and (Requests.kind eq "OBJECTION") and (Requests.status eq "ACCEPTED") }.toList()
         val start = d.atStartOfDay(app.zone()).toInstant().toEpochMilli()
         val end = d.plusDays(1).atStartOfDay(app.zone()).toInstant().toEpochMilli()
@@ -203,8 +205,7 @@ class DayClosing(private val app: App) {
             total == 0 -> "Ruhe im Amt. Keine besonderen Vorkommnisse."
             Calendar.isFriday13(d) -> "Freitag, der 13.: Die Katze niest mit"
             w.size > 1 -> "Gleichstand im Amt: ${w.joinToString(" und ") { name(it) }} teilen sich den Tagessieg"
-            w.size == 1 && valid.any { it[Sneezes.userId] == w[0] && it[Sneezes.weight] == 2 } ->
-                "Doppelnieser-Joker eingelöst: ${name(w[0])} geht aufs Ganze"
+            w.size == 1 && w[0] in redeemers -> "Stempelkarte eingelöst: ${name(w[0])} sichert sich den Tagessieg"
             total >= 10 -> {
                 val officeId = valid.mapNotNull { it[Sneezes.sneezerOfficeId] }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
                 val office = officeId?.let { id -> Offices.selectAll().where { Offices.id eq id }.singleOrNull()?.get(Offices.name) } ?: "Home-Office"

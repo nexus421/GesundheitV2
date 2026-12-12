@@ -1,6 +1,6 @@
-# Regelwerk Gesundheit 2.0
+# Regelwerk Gesundheit 3.0
 
-Version 2.0 · © Marvin Kickner · Stand 28.11.2026. Ersetzt Version 1.5 vom 12.12.2020.
+Version 3.0 · © Marvin Kickner · Stand 12.12.2026. Ersetzt Version 2.0 vom 28.11.2026.
 Quelle: Claude Doc https://claude.ai/artifact/PwrYPD5cRCJakVsc2hiHh7 (verbindliche Fassung). Diese Datei ist eine Abschrift.
 
 ## §1 Grundregel
@@ -18,7 +18,9 @@ Niesen (lateinisch sternutio, wenn mehrmalig: sternutatio) ist das durch einen N
 3. Es müssen mindestens zwei gültige Mitstreiter (inkl. der niesenden Person) anwesend sein, um den Nieser zu bezeugen und Punkte zu erhalten.
     1. Gäste und Besucher zählen nicht als Zeugen.
 4. Mehrere Nieser hintereinander zählen nur dann einzeln, wenn zwischen ihnen mindestens 3 Sekunden Pause liegen. Andernfalls werden sie als ein Nieser gewertet.
-    1. Ausnahme: Einmal pro Tag darf ein Doppelnieser als zwei Nieser gewertet werden, unabhängig von der Zeit dazwischen. Dafür muss er in der Nieserverwaltung als Doppelnieser markiert werden. Ohne Markierung zählt er als ein Nieser.
+    1. Ein Doppelnieser zählt als ein Nieser. Wird er in der Nieserverwaltung als Doppelnieser markiert, gibt er einen Stempel auf der Stempelkarte der niesenden Person. Eine Stempelkarte ist mit 5 (Standard) Stempeln voll, danach beginnt automatisch eine neue. Wird ein markierter Doppelnieser ungültig, entfällt sein Stempel.
+    2. Eine volle Stempelkarte kann jederzeit für einen zusätzlichen Nieser am selben Tag eingelöst werden. Das geht nur während der eigenen Arbeitszeit und nur, wenn die Person an diesem Tag schon einen gültigen Nieser hat. Ist am Tagesende keiner ihrer Nieser mehr gültig, zählt auch der zusätzliche nicht. Der zusätzliche Nieser wird weder halbiert (§4.4) noch vervielfacht (§6.4). Eine eingelöste Karte bleibt eingelöst.
+    3. Stempel und volle Stempelkarten verfallen am Jahresende (§11.4).
 5. Ein Nieser zählt nur während der Arbeitszeit der niesenden Person. Pausen (z. B. Mittags-, Kaffee- oder Toilettenpausen) sowie die Zeit vor Arbeitsbeginn und nach Feierabend zählen nicht.
 
 ## §4 Ungültige Nieser
@@ -40,7 +42,7 @@ Ein Nieser ist ungültig, wenn …
 1. Für jeden gültigen Nieser erhält die niesende Person einen Punkt.
 2. Der Punktestand muss für jeden Mitstreiter jederzeit einsehbar sein.
 3. Es darf nur eine gültige Punkteliste geben, nämlich die offizielle Nieserverwaltung (§11). Gibt es widersprüchliche Listen, wird der Tag nicht gewertet.
-4. Sondertage: An einem Freitag, dem 13., zählt jeder gültige Nieser dreifach. Am eigenen Geburtstag zählt jeder gültige Nieser doppelt; wer am 29. Februar Geburtstag hat, feiert in Nicht-Schaltjahren am 28. Februar. Fällt beides auf denselben Tag, zählt jeder Nieser sechsfach. Den Geburtstagsbonus gibt es nur mit einem in der Nieserverwaltung hinterlegten Geburtstag. Vervielfacht werden die nach §4.4 gezählten Nieser, nicht die Punkte aus §5.1.
+4. Sondertage: An einem Freitag, dem 13., zählt jeder gültige Nieser dreifach. Am eigenen Geburtstag zählt jeder gültige Nieser doppelt; wer am 29. Februar Geburtstag hat, feiert in Nicht-Schaltjahren am 28. Februar. Fällt beides auf denselben Tag, zählt jeder Nieser sechsfach. Den Geburtstagsbonus gibt es nur mit einem in der Nieserverwaltung hinterlegten Geburtstag. Vervielfacht werden die nach §4.4 gezählten Nieser, nicht die Punkte aus §5.1 und nicht die eingelösten Stempelkarten (§3.4.2).
 
 ## §7 Nieser-Tag
 
@@ -70,7 +72,7 @@ Spielberechtigt sind ausschließlich Mitglieder der Gruppe, die dieses Regelwerk
 2. Eine vorsätzliche Verfälschung oder Manipulation der Nieserverwaltung, die gegen eine der Regeln verstößt, führt zum Entzug der Nutzung der Nieserverwaltung.
 3. Alle Nieser eines Tages müssen bis zum Tagesende in der Nieserverwaltung erfasst sein.
 4. Das Zählen der Nieser beginnt jedes Jahr am 1. Januar von vorne. Der Gewinner des Vorjahres ist die Person mit den meisten Niesern des Tages während des Jahres.
-5. Neue Regeln nach §9 werden in der Nieserverwaltung beantragt und als eigene Paragraphen ab §14 angehängt. Die Nieserverwaltung prüft sie nicht automatisch; sie gelten über §1 und werden bei Streit per Abstimmung (§13) durchgesetzt. Bestehende Paragraphen und die darin genannten Zahlen ändern sich nur mit einer neuen Hauptfassung des Regelwerks (z. B. 3.0), die alle Mitstreiter neu unterschreiben.
+5. Neue Regeln nach §9 werden in der Nieserverwaltung beantragt und als eigene Paragraphen ab §14 angehängt. Die Nieserverwaltung prüft sie nicht automatisch; sie gelten über §1 und werden bei Streit per Abstimmung (§13) durchgesetzt. Bestehende Paragraphen und die darin genannten Zahlen ändern sich nur mit einer neuen Hauptfassung des Regelwerks (z. B. 4.0), die alle Mitstreiter neu unterschreiben. Ausgenommen ist die Zahl der Stempel pro Karte (§3.4.1). Sie wird in der Nieserverwaltung eingestellt und gilt sofort.
 
 ## §12 Home-Office-Regel
 

@@ -7,6 +7,7 @@ import nieserverwaltung.db.Db
 import nieserverwaltung.db.GroupSettings
 import nieserverwaltung.db.Offices
 import nieserverwaltung.db.Users
+import nieserverwaltung.domain.Regelwerk30
 import nieserverwaltung.domain.Workplace
 import nieserverwaltung.security.LoginThrottle
 import nieserverwaltung.service.Accounts
@@ -26,8 +27,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Verdrahtung aller Teile. Uhr injizierbar (Tests). */
-class App(val dataDir: Path, val clock: Clock) {
+/** Verdrahtung aller Teile. Uhr injizierbar (Tests). [stampCard]: Stempel pro Karte (§3.4.1, `--stempelkarte`). */
+class App(val dataDir: Path, val clock: Clock, val stampCard: Int = Regelwerk30.STEMPELKARTE_STANDARD) {
     init {
         Files.createDirectories(dataDir)
     }

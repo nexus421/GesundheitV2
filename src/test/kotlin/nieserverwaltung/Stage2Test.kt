@@ -17,6 +17,7 @@ import nieserverwaltung.service.ReportOutcome
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import java.time.Duration
 import java.time.LocalDate
@@ -77,7 +78,7 @@ class RequestServiceTest {
 
     @AfterTest fun cleanup() { f.close() }
 
-    @Test fun `Einspruch angenommen streicht den Nieser und gibt den Joker zurueck`() {
+    @Test fun `Einspruch angenommen streicht den Nieser und seinen Stempel`() {
         val s = app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked
         val r = app.requests.create(f.lou, RequestKind.OBJECTION, sneezeId = s.sneezeId, reason = "Das war ein Husten.")
         assertEquals(f.kim.id, r.target?.id)
@@ -87,7 +88,7 @@ class RequestServiceTest {
         val done = app.requests.vote(f.admin, r.id, true)
         assertEquals(Decision.ACCEPTED, done.status)
         app.db.read { assertEquals("STRUCK", Sneezes.selectAll().where { Sneezes.id eq s.sneezeId }.single()[Sneezes.status]) }
-        assertEquals(2, (app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked).weight)
+        assertEquals(0, app.sneezes.today(f.kim).tiles.first { it.user.id == f.kim.id }.card.stamps)
         assertFailsWith<UserError> { app.requests.vote(f.lou, r.id, true) }
     }
 
@@ -139,7 +140,7 @@ class RequestServiceTest {
         assertEquals(Decision.REJECTED, app.requests.byId(r.id)!!.status)
     }
 
-    @Test fun `Regelantrag wird Paragraph 14 in Fassung 2_1`() {
+    @Test fun `Regelantrag wird Paragraph 14 in Fassung 3_1`() {
         val e = assertFailsWith<UserError> {
             app.requests.create(f.kim, RequestKind.RULE, reason = "Ewigkeit war gestern.", ruleTitle = "Neu", ruleText = "§9 wird gestrichen, ab sofort Mehrheit.")
         }
@@ -150,18 +151,50 @@ class RequestServiceTest {
         app.requests.vote(f.lou, r.id, true)
         assertEquals(Decision.ACCEPTED, app.requests.vote(f.admin, r.id, true).status)
         val v = app.rules.current()
-        assertEquals("2.1", v.version)
+        assertEquals("3.1", v.version)
         val p14 = v.paragraphs.single { it.no == 14 }
         assertEquals("Kaffeeküche", p14.title)
         app.db.read { assertEquals(3, Signatures.selectAll().where { (Signatures.kind eq "RULE_VOTE") and (Signatures.ruleVersionId eq v.id) }.count()) }
         assertFalse(app.rules.needsResign(f.kim), "eine Unterfassung braucht keine neue Unterschrift")
     }
 
+    @Test fun `neue Datenbank startet mit Fassung 3_0 und setzt die Kartengroesse ein`() {
+        val v = app.rules.current()
+        assertEquals("3.0", v.version)
+        assertEquals(1, app.rules.versions().size)
+        assertTrue("{stempelkarte}" !in v.text)
+        assertTrue("mit 5 Stempeln" in v.text)
+    }
+
+    @Test fun `Fassung 2_x wird beim Start zu 3_0, Ehrenregeln bleiben`() {
+        app.db.write {
+            RuleVersions.update({ RuleVersions.version eq "3.0" }) {
+                it[version] = "2.0"
+                it[major] = 2
+            }
+            RuleVersions.insert {
+                it[version] = "2.1"
+                it[major] = 2
+                it[minor] = 1
+                it[textMarkdown] = "## §1 Grundregel\n\nAlt.\n\n## §14 Kaffeeküche\n\nZählt doppelt so laut.\n"
+                it[validFrom] = f.clock.millis()
+            }
+        }
+        app.rules.seed()
+        app.rules.seed()
+        val v = app.rules.current()
+        assertEquals("3.0", v.version)
+        assertEquals(3, app.rules.versions().size)
+        assertEquals("Kaffeeküche", v.paragraphs.single { it.no == 14 }.title)
+        assertTrue("Stempelkarte" in v.text)
+        assertTrue(app.rules.needsResign(f.kim))
+    }
+
     @Test fun `neue Hauptfassung verlangt Unterschrift`() {
         app.db.write {
             RuleVersions.insert {
-                it[version] = "3.0"
-                it[major] = 3
+                it[version] = "4.0"
+                it[major] = 4
                 it[minor] = 0
                 it[textMarkdown] = "## §1 Grundregel\n\nSpirit of the Game."
                 it[validFrom] = f.clock.millis()

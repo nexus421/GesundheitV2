@@ -4,7 +4,7 @@ Umsetzungs-Spezifikation · Stand 29.11.2026 (4. Runde) · Auftraggeber: Marvin 
 
 Dieses Dokument ist die vollständige Grundlage für die Umsetzung. Es ist für eine KI oder einen Entwickler geschrieben, die ohne Rückfragen bauen sollen.
 
-- **Verbindlich** ist alles, was hier steht. Das Spielregelwerk steht in `REGELWERK.md` (Version 2.0). Wo diese Spec eine Regel technisch auslegt, gilt die Auslegung hier. Neue Spielregeln stehen nur im Regelwerk, nicht hier.
+- **Verbindlich** ist alles, was hier steht. Das Spielregelwerk steht in `REGELWERK.md` (Version 3.0). Wo diese Spec eine Regel technisch auslegt, gilt die Auslegung hier. Neue Spielregeln stehen nur im Regelwerk, nicht hier.
 - **(Annahme)** markiert Details, die hier festgelegt wurden, weil Regelwerk und Gespräch sie offen ließen.
 - Alle früher offenen Punkte sind entschieden (Abschnitt 12).
 - Sprache der Oberfläche: nur Deutsch.
@@ -43,7 +43,8 @@ Hintergrund: Es gab eine Android-App (2021, offline, „Nieser des Tages“, Jah
 | Amtsleitung | Rolle Admin. Spielt ganz normal mit, hat zusätzlich Verwaltungsrechte. |
 | Nieser-Tag | Kalendertag 00:00 bis 24:00 in der Zeitzone der Gruppe (Standard `Europe/Berlin`), §7. |
 | Tagesabschluss | Auswertung eines Nieser-Tages, sobald alle Anträge dazu entschieden sind, spätestens um 12:00 des Folgetages (§7, §13.5). |
-| Nieser | Ein gemeldetes Niesen einer Person. Ein Doppelnieser ist ein Nieser mit Gewicht 2. |
+| Nieser | Ein gemeldetes Niesen einer Person. Ein Doppelnieser ist ein markierter Nieser, er zählt einfach und gibt einen Stempel. |
+| Stempelkarte | Sammelt die Stempel aus gültigen Doppelniesern eines Jahres. Eine volle Karte wird gegen einen zusätzlichen Nieser eingelöst (§3.4, Abschnitt 5.6). |
 | Zeuge | Die zweite Person, die den Nieser bestätigt (§3.3, §12). |
 | Antrag | Alles, worüber abgestimmt wird: Einspruch, Taschentuch-Status, Anzeige Sabotage, Anzeige Betrug, Regelantrag. |
 | Feste Werte | Die Zahlen des Regelwerks, die die App automatisch anwendet (Abschnitt 6.4). Nicht per Antrag änderbar. |
@@ -65,7 +66,7 @@ Hintergrund: Es gab eine Android-App (2021, offline, „Nieser des Tages“, Jah
 4. Danach durchläuft der Admin selbst die Vereidigung (Abschnitt 4) und ist damit der erste Mitstreiter.
 5. Danach legt er im Verwaltungsbereich die Accounts der anderen an.
 
-Optionale Start-Argumente, sonst nichts: `--port` (Standard 8080), `--host`, `--data-dir` (Standard `./data`), siehe 10.3. Kein Mailversand, keine externen Dienste.
+Optionale Start-Argumente, sonst nichts: `--port` (Standard 8080), `--host`, `--data-dir` (Standard `./data`), `--stempelkarte` (Standard 5), siehe 10.3. Kein Mailversand, keine externen Dienste.
 
 Gibt es nur einen Standort, zeigt die Oberfläche Standorte nirgends an (nur im Verwaltungsbereich).
 
@@ -127,11 +128,11 @@ Gespeichert wird: Profil, Unterschrift (PNG der Canvas-Zeichnung) mit Zeitstempe
 
 ### 5.2 Nieser melden
 
-- Heute-Screen zeigt eine Kachel pro aktivem Mitstreiter (Avatar, Name, Büro-Kürzel, heutiger Punktestand, Symbole: Krone, Joker, Taschentuch, Katze, Geburtstagstorte, Ausschluss-Siegel).
+- Heute-Screen zeigt eine Kachel pro aktivem Mitstreiter (Avatar, Name, Büro-Kürzel, heutiger Punktestand, Symbole: Krone, Stempelkarte, Taschentuch, Katze, Geburtstagstorte, Ausschluss-Siegel).
 - **Tap auf eine Kachel** = Nieser dieser Person melden. **Jeder darf für jeden melden**, auch für sich selbst.
-- **Langes Drücken (≥ 600 ms)** = Doppelnieser melden (Gewicht 2). Nur einmal pro Person und Tag (§3.4.1). Ist der Joker verbraucht, ist das „2x“-Symbol ausgegraut und langes Drücken meldet einen normalen Nieser.
+- **Langes Drücken (≥ 600 ms)** = Doppelnieser melden (§3.4.1). Er zählt als ein Nieser und gibt, sobald er gültig ist, einen Stempel. Kein Tageslimit. Die Kachel zeigt den Stand der Stempelkarte („Karte 3/5“).
 - Rückmeldung: Stempel „VERBUCHT“ auf der Kachel, Toast mit Aktenzeichen (`JJJJ/laufende Nummer`, z. B. `2026/0815`) und zufälligem Amtsspruch.
-- **Rückgängig:** 10 Sekunden lang zeigt der Toast „Rückgängig“. Nur die meldende Person kann das. Der Nieser wird dann endgültig gelöscht (und gibt einen verbrauchten Joker zurück). Danach ist eine Korrektur nur per Einspruch möglich.
+- **Rückgängig:** 10 Sekunden lang zeigt der Toast „Rückgängig“. Nur die meldende Person kann das. Der Nieser wird dann endgültig gelöscht (ein Doppelnieser mit seinem Stempel). Danach ist eine Korrektur nur per Einspruch möglich.
 - Nieser können nur für den laufenden Tag gemeldet werden, Zeitstempel = jetzt. Kein Nachtragen für vergangene Tage (§11.3).
 - Gesperrte oder nicht vereidigte Personen können weder melden noch gemeldet werden. Für ausgeschlossene Personen (§5.2) ist ihre Kachel gesperrt (Siegel „AUSGESCHLOSSEN“); sie selbst dürfen weiter für andere melden, bezeugen und abstimmen.
 - Die App prüft weder die 3-Sekunden-Regel (§3.4) noch die Arbeitszeit (§3.5): Ein Tap ist ein Nieser. Wer zu oft oder in der Pause tippt, riskiert Einspruch. Beim allerersten Melden erscheint einmalig der Hinweis „Gezählt wird nur während der Arbeitszeit. Pausen zählen nicht (§3.5).“
@@ -186,13 +187,28 @@ gültig(n)   = n gehört zu P und D
               und n wurde nicht per Einspruch gestrichen
               und n hat einen Zeugen
               und P war an D nicht ausgeschlossen (§5.2)
-roh         = Summe der Gewichte aller gültigen Nieser (normal 1, Doppelnieser 2)
+roh         = Anzahl gültiger Nieser (Doppelnieser zählen einfach)
 gezählt     = taschentuch(P,D) ? floor(roh / TASCHENTUCH_TEILER) : roh      // Teiler 2: 7 Nieser -> 3
 faktor      = (freitag13(D) ? FREITAG13_FAKTOR : 1) * (geburtstag(P,D) ? GEBURTSTAG_FAKTOR : 1)
 sabotage    = (+1 je angenommener Anzeige mit P als Geschädigtem an D)
               (-1 je angenommener Anzeige mit P als Täter an D)
-tagespunkte = gezählt * faktor + sabotage
+karten      = roh > 0 ? Anzahl der an D eingelösten Stempelkarten von P : 0
+tagespunkte = gezählt * faktor + karten + sabotage
 ```
+
+**Stempelkarte (§3.4):**
+
+```
+stempel     = gültige Doppelnieser von P im Kalenderjahr von D (ohne Tage mit Ausschluss)
+volle       = floor(stempel / STEMPELKARTE)      // STEMPELKARTE aus --stempelkarte, Standard 5
+fortschritt = stempel mod STEMPELKARTE
+verfügbar   = max(0, volle - eingelöste Karten von P im Kalenderjahr)
+```
+
+- Nichts davon wird gespeichert außer der Einlösung (`stamp_redemption`). Eine Änderung von `--stempelkarte` gilt sofort, auch für die laufende Karte.
+- Einlösen (Knopf „Karte einlösen“ unter den Kacheln, mit Rückfrage) geht nur für heute, mit gesetztem Arbeitsort, ohne Ausschluss, mit mindestens einem eigenen gültigen Nieser heute und mit `verfügbar ≥ 1`. Mehrere Karten am selben Tag sind erlaubt.
+- Eine eingelöste Karte bleibt eingelöst. Wird danach ein Stempel gestrichen, muss er nachgeholt werden. Ist am Tagesende kein eigener Nieser mehr gültig, zählt die Einlösung an diesem Tag nicht.
+- Stempel und Karten zählen je Kalenderjahr und verfallen damit am Jahresende.
 
 - Sabotage-Punkte werden **nicht** mit Faktoren multipliziert und **nicht** halbiert (§6.4).
 - Sabotage-Punkte zählen auch an Tagen, an denen P ausgeschlossen ist.
@@ -246,7 +262,7 @@ Erscheint mit jedem Tagesabschluss. Inhalt aus Vorlagen erzeugt (keine KI, keine
 
 | Art | Regel | Wer stellt | Betroffen (stimmt nicht mit) | Stellen bis | Entscheidung | Folge bei Annahme |
 | --- | --- | --- | --- | --- | --- | --- |
-| Einspruch gegen einen Nieser | §4.3, §13.3 | jeder Mitstreiter | niesende Person | 24:00 von Tag D | einfache Mehrheit der abgegebenen Stimmen; **Gleichstand = Nieser zählt** | Nieser gestrichen (ein Doppelnieser gibt den Joker zurück) |
+| Einspruch gegen einen Nieser | §4.3, §13.3 | jeder Mitstreiter | niesende Person | 24:00 von Tag D | einfache Mehrheit der abgegebenen Stimmen; **Gleichstand = Nieser zählt** | Nieser gestrichen (ein Doppelnieser mit seinem Stempel) |
 | Taschentuch-Status | §4.4, §13.3 | jeder Mitstreiter | die Person | 24:00 von Tag D | einfache Mehrheit; Gleichstand = abgelehnt | Status für Tag D aktiv |
 | Anzeige Nies-Sabotage | §5.1, §13.3 | **nur die geschädigte Person** | beschuldigte Person | 24:00 von Tag D | einfache Mehrheit; Gleichstand = abgelehnt | geschädigte Person +1, beschuldigte −1 an Tag D |
 | Anzeige Betrug | §5.2, §13.4 | jeder Mitstreiter | beschuldigte Person | 24:00 von Tag D | **einstimmig: alle Stimmberechtigten Ja**; ein Nein = sofort abgelehnt | Ausschluss für die im Antrag genannten Tage (1 bis 30, ab Tag D) |
@@ -281,13 +297,13 @@ Mehrere Regelanträge dürfen gleichzeitig offen sein.
 - **Unterfassung** (`2.1`, `2.2`, … `2.9`, `2.10`, `2.11` …): jede angenommene Ehrenregel erhöht die Zahl hinter dem Punkt um 1. Sie zählt einfach weiter, nach `2.9` kommt `2.10`, nicht `3.0`.
 - **Hauptfassung** (`3.0`, `4.0` …): nur, wenn sich bestehende Paragraphen oder feste Werte ändern. Das geht nur außerhalb der App: einstimmiger Beschluss (§9), dann ein App-Update, das die neue Fassung per Datenbank-Migration einspielt (Ehrenregeln werden übernommen). Alle unterschreiben sie beim nächsten Login (Abschnitt 4, „Neue Hauptfassung“).
 
-### 6.4 Feste Werte (Fassung 2.0)
+### 6.4 Feste Werte (Fassung 3.0)
 
-Konstanten im Code (Objekt `Regelwerk20` in `domain/Rules.kt`), nicht per Antrag änderbar. Im Regelwerk stehen dieselben Zahlen im Text.
+Konstanten im Code (Objekt `Regelwerk30` in `domain/Rules.kt`), nicht per Antrag änderbar. Einzige Ausnahme ist die Stempelkarte: Sie wird mit `--stempelkarte` eingestellt und als `{stempelkarte}` in den Regelwerkstext eingesetzt. Im Regelwerk stehen dieselben Zahlen im Text.
 
 | Konstante | Bedeutung | Wert |
 | --- | --- | --- |
-| `DOPPEL_JOKER_PRO_TAG` | Doppelnieser pro Person und Tag (§3.4.1) | 1 |
+| `STEMPELKARTE_STANDARD` | Stempel pro Karte (§3.4.1), solange `--stempelkarte` nichts anderes sagt | 5 |
 | `TASCHENTUCH_TEILER` | bei Taschentuch-Status zählt jeder n-te Nieser (§4.4) | 2 |
 | `FREITAG13_FAKTOR` | Faktor an Freitag, dem 13. (§6.4) | 3 |
 | `GEBURTSTAG_FAKTOR` | Faktor am eigenen Geburtstag (§6.4) | 2 |
@@ -352,7 +368,7 @@ Zusätzlich:
 - **Dienstausweis** (Overlay über Profil): Avatar, Name, Ausweisnummer, Vereidigungsdatum, Fassung, Abzeichen, Dienstsiegel, Profil bearbeiten, Passwort ändern, „Überall abmelden“.
 - **Amtsstube** (Vereidigung, Abschnitt 4).
 - **Verwaltung** (nur Admin, über Profil erreichbar): Accounts, Standorte und Büros, Gruppeneinstellungen.
-- Jede Automatik (Punkte, Joker, Taschentuch, Krone, Faktor, Ausschluss) zeigt ein kleines „§“, das zum Paragraphen springt.
+- Jede Automatik (Punkte, Stempelkarte, Taschentuch, Krone, Faktor, Ausschluss) zeigt ein kleines „§“, das zum Paragraphen springt.
 
 **Kuriositäten-Statistik** (pro Jahr): häufigste Nies-Stunde, längste Serie an Tagessiegen, „Zeuge des Jahres“ (meiste Bestätigungen), meiste Doppelnieser, meistgestellte Einsprüche.
 
@@ -375,16 +391,17 @@ user(id, username UNIQUE, password_hash, must_change_password BOOL,
      work_office_id NULL, work_home_office BOOL,
      badge_no NULL, sworn_at NULL, created_at)
 session(id, user_id, token_hash, csrf_token, created_at, expires_at, last_seen_at)
-rule_version(id, version TEXT "2.0", major INT, minor INT, text_markdown, valid_from,
+rule_version(id, version TEXT "3.0", major INT, minor INT, text_markdown, valid_from,
              created_by_request_id NULL)
 signature(id, user_id, rule_version_id, image_png BLOB NULL, signed_at,
           kind ENUM(SWORN, RULE_VOTE, NEW_MAJOR))           -- RULE_VOTE ohne Bild
-sneeze(id, case_no, day, user_id, reporter_id, weight 1|2, created_at,
+sneeze(id, case_no, day, user_id, reporter_id, weight 1|2, created_at,   -- 2 = Doppelnieser markiert
        sneezer_office_id NULL, sneezer_home BOOL,
        reporter_office_id NULL, reporter_home BOOL,
        witness_id NULL, witness_office_id NULL, witness_home BOOL NULL,
        witness_kind ENUM(SAME_OFFICE, NEIGHBOR, VIDEO) NULL, witnessed_at NULL,
        status ENUM(ACTIVE, UNDONE, STRUCK, EXPIRED))
+stamp_redemption(id, user_id, day, created_at)              -- eingelöste Stempelkarte (§3.4.2)
 request(id, case_no, kind ENUM(OBJECTION, TISSUE, SABOTAGE, FRAUD, RULE),
         created_by, created_at, day NULL, deadline,
         target_user_id NULL,            -- TISSUE: die Person; SABOTAGE/FRAUD: die beschuldigte Person
@@ -449,7 +466,7 @@ Bewusst **nicht** verwendet: Docker oder andere Container (gibt es in keiner For
 ### 10.3 Start und Konfiguration
 
 ```
-java -jar nieserverwaltung.jar [--port 8080] [--host 0.0.0.0] [--data-dir ./data]
+java -jar nieserverwaltung.jar [--port 8080] [--host 0.0.0.0] [--data-dir ./data] [--stempelkarte 5]
 ```
 
 - Alle Argumente sind optional. Standard: Port `8080`, Host `0.0.0.0`, Datenverzeichnis `./data` (wird angelegt). `--help` zeigt die Hilfe. Unbekannte oder ungültige Argumente: verständliche Fehlermeldung, Exit-Code 2.
@@ -531,7 +548,7 @@ Bewusst nicht enthalten: Nies-Erkennung per Mikrofon, Video-Upload, Chat, mehrer
 
 **28.11.2026, 1. Runde**
 
-- Regelwerk 2.0 ist final und wird nicht mehr umgebaut. Neue Regeln nur per Regelantrag in der App.
+- Regelwerk 3.0 (Stempelkarte statt Doppelnieser-Joker, 12.12.2026) löst 2.0 ab. Neue Regeln nur per Regelantrag in der App.
 - Kein Ein-/Ausstempeln; Tag endet um Mitternacht.
 - Jeder darf für jeden melden; meldende Person ist automatisch Zeuge; sonst bestätigt ein zweites Mitglied. Eine Bestätigung reicht.
 - Arbeitsort pro Person (Büro oder Home-Office); Zeuge im selben Büro, im Call/per Beweisvideo oder (zufällig) aus dem Nachbarbüro; allein im Büro zählt wie Home-Office. Keine Videos in der App.
@@ -552,7 +569,7 @@ Bewusst nicht enthalten: Nies-Erkennung per Mikrofon, Video-Upload, Chat, mehrer
 - Sabotage anzeigen darf nur die geschädigte Person.
 - Einstimmig heißt: alle Stimmberechtigten stimmen Ja. Jeder sieht, wer noch nicht abgestimmt hat.
 - Zwei Ebenen: Standort (Ort/Gebäude) und Büro (Raum). „Nachbarbüro“ nur am selben Standort.
-- Gestrichener Doppelnieser gibt den Joker zurück. Ausgeschlossene behalten Sabotage-Punkte und dürfen melden, bezeugen und abstimmen.
+- Gestrichener Doppelnieser verliert seinen Stempel, eine eingelöste Karte bleibt eingelöst. Ausgeschlossene behalten Sabotage-Punkte und dürfen melden, bezeugen und abstimmen.
 - Urkunde ohne Unterschriften, dafür Dienstsiegel und „maschinell erstellt, ohne Unterschrift gültig“.
 - Sicherheits-Grundschutz (10.5) vollständig umsetzen.
 - Geburtstag ohne Jahr.
@@ -561,7 +578,7 @@ Bewusst nicht enthalten: Nies-Erkennung per Mikrofon, Video-Upload, Chat, mehrer
 
 - Corretto 25 (LTS), Kotlin, Ktor mit CIO; immer die neueste stabile Version aus offiziellen Quellen, abgesichert per Dependency Verification.
 - Argon2id aus Bouncy Castle statt bcrypt.
-- Start-Argumente `--port`, `--host`, `--data-dir`, alle optional; keine Umgebungsvariablen, keine Konfigurationsdatei.
+- Start-Argumente `--port`, `--host`, `--data-dir`, `--stempelkarte`, alle optional; keine Umgebungsvariablen, keine Konfigurationsdatei.
 - Kein Docker, in keiner Form. Betrieb als systemd-Dienst.
 - JavaScript, wo es etwas deutlich besser macht, aber sparsam.
 - Eigener kleiner Migrator statt Flyway; htmx 2 (stabil) statt htmx 4 (Vorabversion).
@@ -587,7 +604,7 @@ Amtssprüche beim Melden:
 Schlagzeilen-Vorlagen fürs Amtsblatt:
 - „{Name} niest sich zum {n}. Tagessieg“
 - „Pollenalarm in {Büro}: {Gesamt} Nieser an einem Tag“
-- „Doppelnieser-Joker eingelöst: {Name} geht aufs Ganze“
+- „Stempelkarte eingelöst: {Name} sichert sich den Tagessieg“
 - „Einspruch stattgegeben: Nieser von {Name} amtlich gestrichen“
 - „Freitag, der 13.: Die Katze niest mit“
 

@@ -26,14 +26,14 @@ object Voting {
      * Entscheidung. Vor Fristende nur, wenn sie rechnerisch feststeht; nach Fristende ([deadlinePassed]) endgültig.
      *
      * Mehrheit (Einspruch, Taschentuch, Sabotage): angenommen bei mehr Ja als Nein und mindestens
-     * [Regelwerk20.MIN_STIMMEN] abgegebenen Stimmen. Gleichstand = abgelehnt, beim Einspruch heißt das: der Nieser
+     * [Regelwerk30.MIN_STIMMEN] abgegebenen Stimmen. Gleichstand = abgelehnt, beim Einspruch heißt das: der Nieser
      * zählt (§13.3).
      *
      * Einstimmig (Betrug, Regelantrag): alle Stimmberechtigten Ja (§13.4). Ein Nein lehnt sofort ab, eine fehlende
      * Stimme bei Fristende auch.
      */
     fun decide(kind: RequestKind, t: Tally, deadlinePassed: Boolean): Decision {
-        val min = Regelwerk20.MIN_STIMMEN
+        val min = Regelwerk30.MIN_STIMMEN
         if (kind.unanimous) {
             if (t.no > 0) return Decision.REJECTED
             if (t.eligible >= min && t.yes >= t.eligible) return Decision.ACCEPTED

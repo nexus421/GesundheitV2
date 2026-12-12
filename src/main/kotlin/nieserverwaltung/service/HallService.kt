@@ -145,7 +145,7 @@ class HallService(private val app: App) {
                 headline = headline,
                 winners = results.filter { it[DayResults.isWinner] }.mapNotNull { r -> users[r[DayResults.userId]]?.let { it to r[DayResults.points] } },
                 total = Sneezes.selectAll().where { Sneezes.day eq d.toString() }
-                    .filter { it[Sneezes.status] == SneezeStatus.ACTIVE.name && it[Sneezes.witnessId] != null }.sumOf { it[Sneezes.weight] },
+                    .count { it[Sneezes.status] == SneezeStatus.ACTIVE.name && it[Sneezes.witnessId] != null },
                 top = results.sortedByDescending { it[DayResults.points] }.filter { it[DayResults.points] > 0 }.take(3)
                     .mapNotNull { r -> users[r[DayResults.userId]]?.let { it to r[DayResults.points] } },
                 verdicts = verdicts,

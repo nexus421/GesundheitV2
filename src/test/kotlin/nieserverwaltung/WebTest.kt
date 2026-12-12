@@ -104,6 +104,29 @@ class WebTest {
         assertEquals("heute-geaendert", mit.headers["HX-Trigger"])
     }
 
+    @Test fun `Stempelkarte auf Heute und Einloesen nur mit CSRF`() = testApplication {
+        setup()
+        val (cookie, csrf) = loginKim()
+        repeat(5) { f.app.sneezes.report(f.admin, f.kim.id, 2, null) }
+        val client = createClient { followRedirects = false }
+        val heute = client.get("/heute") { header(HttpHeaders.Cookie, cookie) }.bodyAsText()
+        assertTrue(heute.contains("Ihre Stempelkarte: 0 von 5"))
+        assertTrue(heute.contains("Karte einlösen"))
+        val ohne = client.post("/stempelkarte/einloesen") {
+            header(HttpHeaders.Cookie, cookie)
+            header(HttpHeaders.Origin, "http://localhost")
+        }
+        assertEquals(HttpStatusCode.Forbidden, ohne.status)
+        val mit = client.post("/stempelkarte/einloesen") {
+            header(HttpHeaders.Cookie, cookie)
+            header(HttpHeaders.Origin, "http://localhost")
+            header("X-CSRF-Token", csrf)
+            header("HX-Request", "true")
+        }
+        assertTrue(mit.bodyAsText().contains("EINGELÖST"))
+        assertEquals(6, f.app.sneezes.today(f.kim).tiles.first { it.user.id == f.kim.id }.score.points)
+    }
+
     @Test fun `neue Seiten erreichbar, Urkunde erst mit Jahressieger`() = testApplication {
         setup()
         val (cookie, csrf) = loginKim()

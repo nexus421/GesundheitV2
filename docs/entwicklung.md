@@ -96,13 +96,13 @@ ihre Prüfsumme steht in `schema_version` und der Start bricht bei einer Abweich
 |-----------------------|---------------------------------------------------------------------------------|
 | `Main.kt`             | Start-Argumente, Erststart, Server                                              |
 | `App.kt`              | Verdrahtung, Gruppe, Modell `User`, Zähler, Live-Ereignisse                     |
-| `domain`              | Reine Spiellogik: feste Werte (`Regelwerk20`), Kalender, Punkte, Zeugen-Tabelle, Abstimmungen |
+| `domain`              | Reine Spiellogik: feste Werte (`Regelwerk30`), Kalender, Punkte, Zeugen-Tabelle, Abstimmungen |
 | `security`            | Argon2id, Tokens, Login-Bremse                                                  |
 | `db`                  | Verbindung, Migrator, Tabellen                                                  |
 | `service`             | Accounts, Orte, Nieser, Tagesabschluss, Regelwerk, Bilder                       |
 | `web`                 | Plugins und Sicherheit, Layout, die Routen jeder Seite                          |
 | `resources/static`    | `app.css`, `app.js`, Icons, Manifest, eingebundene Fremddateien                 |
-| `resources/regelwerk` | Regelwerk 2.0 als Markdown, beim ersten Start in die Datenbank übernommen       |
+| `resources/regelwerk` | Regelwerk 3.0 als Markdown, beim Start in die Datenbank übernommen              |
 | `resources/licenses`  | Lizenztexte der Fremdkomponenten                                                |
 
 Die Spezifikation ist [gesundheit-uebergabe/SPEC.md](../gesundheit-uebergabe/SPEC.md), das verbindliche Regelwerk
@@ -124,6 +124,7 @@ Sitzung. Jede ändernde Anfrage braucht `Origin` und CSRF-Token.
 | GET       | `/heute`, `/heute/inhalt`                                                                       | Heute-Seite, nachladbarer Inhalt               |
 | POST      | `/nieser/{userId}`                                                                              | Nieser melden (`gewicht`, `art`)               |
 | POST      | `/nieser/{id}/rueckgaengig`, `/nieser/{id}/gesundheit`                                          | Rückgängig, bezeugen                           |
+| POST      | `/stempelkarte/einloesen`                                                                       | Volle Stempelkarte für heute einlösen          |
 | POST      | `/arbeitsort`                                                                                   | Arbeitsort umschalten                          |
 | GET       | `/ereignisse`                                                                                   | Server-Sent Events für die Live-Aktualisierung |
 | GET       | `/regelwerk?fassung=`                                                                           | Regelwerk, Fassungen, Unterschriftenliste      |
@@ -146,7 +147,7 @@ Geprüft:
 - Alle automatischen Tests: Punkteberechnung, Kalender, Zeugen-Tabelle, Abstimmungslogik (Mehrheit, Gleichstand,
   Einstimmigkeit, Fristen, frühe Entscheidung), alle Antragsarten mit ihren Folgen, Regelanträge und Fassungen, neue
   Hauptfassung, Tagesabschluss mit 12-Uhr-Frist, Abzeichen, Nieser des Jahres (vorzeitig und am 31.12.), Amtsblatt,
-  Ruhmeshalle, Passwörter, Start-Argumente, Migrator, Melden, Joker, Rückgängig, Bezeugen, Login-Bremse, Sitzungen,
+  Ruhmeshalle, Passwörter, Start-Argumente, Migrator, Melden, Stempelkarte, Rückgängig, Bezeugen, Login-Bremse, Sitzungen,
   Verwaltung, Bilder, Sicherheits-Header, Origin- und CSRF-Prüfung.
 - Der ganze Ablauf im Browser mit vier Personen an zwei Standorten und im Home-Office, am Handy und am Desktop:
   Vereidigung, Melden, Bezeugen, Einspruch, Taschentuch, Regelantrag mit Schwur-Knopf, Urteile, Regelwerk 2.1,

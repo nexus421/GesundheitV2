@@ -36,21 +36,33 @@ data class SignatureEntry(val userId: Int, val name: String, val signedAt: Long,
 
 /** Regelwerk-Fassungen (SPEC 6.3) und Unterschriftenliste (SPEC 4). */
 class RuleBook(private val app: App) {
+    /**
+     * Legt beim Start die Fassung 3.0 an (SPEC 6.3): in einer leeren Datenbank direkt, sonst als neue Hauptfassung,
+     * wenn noch keine 3.x existiert. Ehrenregeln ab §14 werden übernommen, alle unterschreiben neu.
+     */
     fun seed() = app.db.write {
-        if (RuleVersions.selectAll().empty()) {
-            val text = RuleBook::class.java.getResourceAsStream("/regelwerk/2.0.md")!!.use { it.readBytes().decodeToString() }
-            RuleVersions.insert {
-                it[version] = "2.0"
-                it[major] = 2
-                it[minor] = 0
-                it[textMarkdown] = text
-                it[validFrom] = app.clock.millis()
-            }
+        val latest = RuleVersions.selectAll().orderBy(RuleVersions.major to SortOrder.DESC, RuleVersions.minor to SortOrder.DESC)
+            .limit(1).singleOrNull()
+        if (latest != null && latest[RuleVersions.major] >= 3) return@write
+        val base = RuleBook::class.java.getResourceAsStream("/regelwerk/3.0.md")!!.use { it.readBytes().decodeToString() }
+        val honor = latest?.get(RuleVersions.textMarkdown)?.let { old ->
+            val i = old.indexOf("## §14 ")
+            if (i < 0) "" else "\n" + old.substring(i).trimEnd() + "\n"
+        } ?: ""
+        RuleVersions.insert {
+            it[version] = "3.0"
+            it[major] = 3
+            it[minor] = 0
+            it[textMarkdown] = base.trimEnd() + "\n" + honor
+            it[validFrom] = app.clock.millis()
         }
     }
 
+    /** Setzt die eingestellte Kartengröße in den Text ein (§3.4.1, `--stempelkarte`). */
+    private fun withValues(text: String) = text.replace("{stempelkarte}", app.stampCard.toString())
+
     private fun toVersion(it: org.jetbrains.exposed.v1.core.ResultRow) = RuleVersion(
-        it[RuleVersions.id], it[RuleVersions.version], it[RuleVersions.textMarkdown], it[RuleVersions.validFrom],
+        it[RuleVersions.id], it[RuleVersions.version], withValues(it[RuleVersions.textMarkdown]), it[RuleVersions.validFrom],
         it[RuleVersions.major], it[RuleVersions.minor], it[RuleVersions.createdByRequestId],
     )
 
@@ -76,12 +88,14 @@ class RuleBook(private val app: App) {
      */
     internal fun appendHonorRule(title: String, text: String, requestId: Int): Int {
         val cur = currentInTx()
+        // Rohtext mit Platzhaltern, damit die Kartengröße einstellbar bleibt.
+        val raw = RuleVersions.selectAll().where { RuleVersions.id eq cur.id }.single()[RuleVersions.textMarkdown]
         val nextNo = maxOf(14, (cur.paragraphs.mapNotNull { it.no }.maxOrNull() ?: 13) + 1)
         // Zeilen, die wie Überschriften oder Listen aussehen, bleiben Text.
         val body = text.lines().joinToString("\n") { line ->
             line.trimEnd().replace(Regex("^#+\\s*"), "").replace(Regex("^(\\s*)(\\d+)\\."), "$1$2)")
         }.replace(Regex("\n{3,}"), "\n\n")
-        val newText = cur.text.trimEnd() + "\n\n## §$nextNo ${title.trim()}\n\n" + body.trim() + "\n"
+        val newText = raw.trimEnd() + "\n\n## §$nextNo ${title.trim()}\n\n" + body.trim() + "\n"
         val minor = cur.minor + 1
         return RuleVersions.insert {
             it[version] = "${cur.major}.$minor"

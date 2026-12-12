@@ -13,7 +13,7 @@ import nieserverwaltung.db.Users
 import nieserverwaltung.db.Votes
 import nieserverwaltung.domain.Calendar
 import nieserverwaltung.domain.Decision
-import nieserverwaltung.domain.Regelwerk20
+import nieserverwaltung.domain.Regelwerk30
 import nieserverwaltung.domain.RequestKind
 import nieserverwaltung.domain.SneezeStatus
 import nieserverwaltung.domain.Tally
@@ -128,7 +128,7 @@ class RequestService(private val app: App) {
                 }
                 RequestKind.RULE -> {
                     day = null
-                    deadline = now + Duration.ofDays(Regelwerk20.REGELANTRAG_FRIST_TAGE.toLong()).toMillis()
+                    deadline = now + Duration.ofDays(Regelwerk30.REGELANTRAG_FRIST_TAGE.toLong()).toMillis()
                     title = ruleTitle?.trim()?.replace(Regex("\\s+"), " ").orEmpty()
                     text = ruleText?.trim()?.replace("\r\n", "\n").orEmpty()
                     if (title.length !in 3..80) throw UserError("Die Überschrift braucht 3 bis 80 Zeichen.")
@@ -138,7 +138,7 @@ class RequestService(private val app: App) {
             }
             val voters = Users.selectAll().map(User::from)
                 .filter { it.isActive && it.isSworn && it.id != target?.id }
-            if (voters.size < Regelwerk20.MIN_STIMMEN) throw UserError(QUORUM_REFUSAL)
+            if (voters.size < Regelwerk30.MIN_STIMMEN) throw UserError(QUORUM_REFUSAL)
             val seq = nextCounter("antrag:${today.year}").toInt()
             val newId = Requests.insert {
                 it[caseYear] = today.year

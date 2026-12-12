@@ -121,7 +121,7 @@ fun Route.todayRoutes(app: App) {
                             +(if (r.weight == 2) ": Doppelnieser. " else ": Nieser. ")
                             +SAYINGS.random().replace("{nr}", r.caseNo)
                         }
-                        if (r.jokerDowngraded) p("klein") { +"Der Doppelnieser-Joker ist heute schon verbraucht. Verbucht als einfacher Nieser (§3.4.1)." }
+                        if (r.weight == 2) p("klein") { +"Zählt als ein Nieser und gibt einen Stempel, sobald er bezeugt ist (§3.4.1)." }
                         if (r.unconfirmed) p("klein") { +"Wartet auf einen Zeugen (§3.3). Ohne Zeugen verfällt er um Mitternacht." }
                         button(type = ButtonType.button, classes = "knopf leise") {
                             attributes.hx {
@@ -164,6 +164,17 @@ fun Route.todayRoutes(app: App) {
                     toastBox { stamp("BEZEUGT"); p { +"Gesundheit, ${r.sneezer.name}! Vorgang ${r.caseNo} ist bestätigt." } }
                 })
             }
+        } catch (e: UserError) {
+            errorToast(e.message)
+        }
+    }
+
+    post("/stempelkarte/einloesen") {
+        val s = require(app, Stage.PLAYER) ?: return@post
+        form(s) ?: return@post
+        try {
+            app.sneezes.redeem(s.user)
+            action(true, toast = { toastBox { stamp("EINGELÖST"); p { +"Stempelkarte eingelöst. Ein zusätzlicher Nieser für heute (§3.4.2)." } } })
         } catch (e: UserError) {
             errorToast(e.message)
         }
@@ -277,6 +288,7 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
                 view.tiles.forEach { tile(it, s, leader = max > 0 && it.score.points == max) }
             }
             p("bedienhinweis") { +"Tippen = Nieser · Halten = Doppelnieser" }
+            view.tiles.firstOrNull { it.user.id == s.user.id }?.let { stampCardBox(app, it) }
             p("bedienhinweis klein") { a("/akten#neu") { +"Antrag stellen (Einspruch, Taschentuch, Anzeige)" } }
         }
 
@@ -345,7 +357,6 @@ private fun FlowContent.tile(t: Tile, s: SessionInfo, leader: Boolean) {
     }
     button(type = ButtonType.button, classes = css) {
         attributes["data-melden"] = "/nieser/${u.id}"
-        attributes["data-joker"] = if (t.jokerLeft) "1" else "0"
         attributes["aria-label"] = "Nieser von ${u.name} melden, ${t.score.points} Punkte"
         if (t.excluded) attributes["disabled"] = ""
         if (t.crown) img(src = "/schild/tag.svg", alt = "Nieser des Tages", classes = "krone") { width = "64" }
@@ -365,12 +376,42 @@ private fun FlowContent.tile(t: Tile, s: SessionInfo, leader: Boolean) {
                 +(if (u.id == s.user.id) "Sie · " else "")
                 +t.place
                 +" · "
-                span(if (t.jokerLeft) "joker" else "joker weg") { +(if (t.jokerLeft) "2× frei" else "2× verbraucht") }
+                span("kartenstand") { +"Karte ${t.card.progress}/${t.card.size}" }
+                if (t.redeemedToday > 0) span("kartenstand eingeloest") { +(" +${t.redeemedToday} " + if (t.redeemedToday == 1) "Karte" else "Karten") }
                 if (t.birthday) { +" "; icon("torte") }
                 if (t.score.factor % 3 == 0) { +" "; icon("katze") }
                 if (t.pending > 0) { +" "; icon("uhr") }
             }
             if (t.excluded) span("ausgeschlossen") { +"AUSGESCHLOSSEN §5.2" }
+        }
+    }
+}
+
+/** Eigene Stempelkarte mit Knopf zum Einlösen (§3.4). */
+private fun FlowContent.stampCardBox(app: App, t: Tile) {
+    val c = t.card
+    section("stempelkarte") {
+        attributes["aria-label"] = "Ihre Stempelkarte"
+        div("stempelfelder") {
+            repeat(c.size) { i -> span(if (i < c.progress) "stempelfeld voll" else "stempelfeld") {} }
+        }
+        div("stempelkarte-text") {
+            strong { +"Ihre Stempelkarte: ${c.progress} von ${c.size}" }
+            span("klein") {
+                +(when (c.available) { 0 -> "Keine volle Karte"; 1 -> "1 volle Karte"; else -> "${c.available} volle Karten" })
+                +" · verfällt am Jahresende "
+                para("3.4")
+            }
+        }
+        if (c.available > 0) {
+            button(type = ButtonType.button, classes = "knopf haupt") {
+                attributes["hx-confirm"] = "Eine volle Stempelkarte für einen zusätzlichen Nieser heute einlösen?"
+                attributes.hx {
+                    post = "/stempelkarte/einloesen"
+                    target = "#dialog"
+                }
+                +"Karte einlösen"
+            }
         }
     }
 }

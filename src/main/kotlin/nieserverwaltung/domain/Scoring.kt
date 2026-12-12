@@ -2,7 +2,8 @@ package nieserverwaltung.domain
 
 enum class SneezeStatus { ACTIVE, UNDONE, STRUCK, EXPIRED }
 
-data class SneezeFact(val weight: Int, val status: SneezeStatus, val witnessed: Boolean)
+/** [double]: als Doppelnieser markiert. Zählt einfach und gibt einen Stempel (§3.4.1). */
+data class SneezeFact(val double: Boolean, val status: SneezeStatus, val witnessed: Boolean)
 
 /** Alles, was die Punkte einer Person an einem Tag bestimmt (SPEC 5.6). */
 data class DayInput(
@@ -13,9 +14,11 @@ data class DayInput(
     val birthday: Boolean = false,
     val sabotageGained: Int = 0,
     val sabotageLost: Int = 0,
+    /** Heute eingelöste Stempelkarten (§3.4.2). */
+    val redeemed: Int = 0,
 )
 
-data class DayScore(val raw: Int, val counted: Int, val factor: Int, val sabotage: Int, val points: Int)
+data class DayScore(val raw: Int, val counted: Int, val factor: Int, val sabotage: Int, val points: Int, val bonus: Int = 0)
 
 /** Punkteberechnung, SPEC 5.6. Reine Funktion. */
 object Scoring {
@@ -23,12 +26,14 @@ object Scoring {
         s.status == SneezeStatus.ACTIVE && s.witnessed && !excluded
 
     fun score(input: DayInput): DayScore {
-        val raw = input.sneezes.filter { isValid(it, input.excluded) }.sumOf { it.weight }
-        val counted = if (input.tissue) raw / Regelwerk20.TASCHENTUCH_TEILER else raw
-        val factor = (if (input.friday13) Regelwerk20.FREITAG13_FAKTOR else 1) *
-            (if (input.birthday) Regelwerk20.GEBURTSTAG_FAKTOR else 1)
+        val raw = input.sneezes.count { isValid(it, input.excluded) }
+        val counted = if (input.tissue) raw / Regelwerk30.TASCHENTUCH_TEILER else raw
+        val factor = (if (input.friday13) Regelwerk30.FREITAG13_FAKTOR else 1) *
+            (if (input.birthday) Regelwerk30.GEBURTSTAG_FAKTOR else 1)
         val sabotage = input.sabotageGained - input.sabotageLost
-        return DayScore(raw, counted, factor, sabotage, counted * factor + sabotage)
+        // §3.4.2: eingelöste Karten nur mit eigenem gültigem Nieser, ohne Faktor und ohne Taschentuch.
+        val bonus = if (raw > 0) input.redeemed else 0
+        return DayScore(raw, counted, factor, sabotage, counted * factor + bonus + sabotage, bonus)
     }
 
     /** §8.1: alle mit der höchsten Punktzahl, sofern diese > 0 ist. */
@@ -37,4 +42,15 @@ object Scoring {
         if (max <= 0) return emptySet()
         return points.filterValues { it == max }.keys
     }
+}
+
+/**
+ * Stempelkarte einer Person in einem Jahr (§3.4.1, §3.4.2). [stamps] sind die gültigen Doppelnieser des Jahres,
+ * [size] die Stempel pro Karte, [redeemed] die eingelösten Karten. Ein gestrichener Stempel einer schon eingelösten
+ * Karte muss nachgeholt werden, [available] wird dabei nie negativ.
+ */
+data class StampCard(val stamps: Int, val size: Int, val redeemed: Int) {
+    val full: Int get() = stamps / size
+    val progress: Int get() = stamps % size
+    val available: Int get() = maxOf(0, full - redeemed)
 }

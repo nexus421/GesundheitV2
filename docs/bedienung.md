@@ -20,10 +20,15 @@ Zeitzone, erster Standort und erstes Büro.
 Eine Kachel pro Mitstreiter, sortiert nach heutigen Punkten.
 
 - Tippen meldet einen Nieser dieser Person, auch den eigenen.
-- Lange drücken (600 ms) meldet einen Doppelnieser. Pro Person und Tag gibt es einen Joker (§3.4.1). Ist er
-  verbraucht, ist „2×“ grau und es wird ein einfacher Nieser verbucht.
+- Lange drücken (600 ms) meldet einen Doppelnieser (§3.4.1). Er zählt als ein Nieser und gibt einen Stempel, sobald
+  er bezeugt ist. Jede Kachel zeigt den Stand der Stempelkarte, etwa „Karte 3/5“.
 - Nach dem Melden erscheint die Meldung mit Aktenzeichen. Zehn Sekunden lang kann die meldende Person ihn rückgängig
-  machen, ein verbrauchter Joker kommt dabei zurück.
+  machen.
+- Unter den Kacheln steht die eigene Stempelkarte. Ist eine Karte voll, erscheint „Karte einlösen“. Das gibt einen
+  zusätzlichen Nieser für heute, ohne Faktor und ohne Taschentuch (§3.4.2). Es geht nur mit Arbeitsort und mit
+  mindestens einem eigenen gültigen Nieser am selben Tag. Mehrere Karten an einem Tag sind erlaubt. Die Kachel zeigt
+  danach für alle „+1 Karte“.
+- Stempel und Karten verfallen am Jahresende. Die Zahl der Stempel pro Karte stellt der Betrieb ein (Standard 5).
 - Oben rechts wird der Arbeitsort umgeschaltet: ein Büro oder Home-Office.
 
 Die Seite aktualisiert sich bei allen offenen Geräten von selbst.
@@ -49,9 +54,9 @@ Die App prüft weder die 3-Sekunden-Regel noch die Arbeitszeit (§3.4, §3.5). D
 
 ## Punkte und Tagesabschluss
 
-Punkte = gültige Nieser (Doppelnieser zählt zwei), bei Taschentuch-Status halbiert, dann mal Faktor: dreifach an
-einem Freitag, dem 13., doppelt am eigenen Geburtstag, beides zusammen sechsfach. Dazu kommen Punkte aus
-Sabotage-Anzeigen (+1 oder −1, ohne Faktor). Tagsüber ist der Stand vorläufig, unbestätigte Nieser zählen nicht.
+Punkte = gültige Nieser (Doppelnieser zählt einfach), bei Taschentuch-Status halbiert, dann mal Faktor: dreifach an
+einem Freitag, dem 13., doppelt am eigenen Geburtstag, beides zusammen sechsfach. Dazu kommen eingelöste
+Stempelkarten (+1 je Karte) und Punkte aus Sabotage-Anzeigen (+1 oder −1), beides ohne Faktor. Tagsüber ist der Stand vorläufig, unbestätigte Nieser zählen nicht.
 
 Nach Mitternacht wird der Tag abgeschlossen, sobald keine Anträge zu ihm mehr offen sind, spätestens um 12 Uhr. Wer
 die meisten Punkte hat (mehr als null), wird „Nieser des Tages“ und trägt bis zum nächsten Abschluss die Krone. Jeder
@@ -71,7 +76,7 @@ Heute.
 
 | Antrag | Wer stellt | Entscheidung | Folge |
 |---|---|---|---|
-| Einspruch gegen einen Nieser (§4.3) | alle, im Protokoll beim Nieser | Mehrheit, Gleichstand: der Nieser zählt | Nieser gestrichen, ein Joker kommt zurück |
+| Einspruch gegen einen Nieser (§4.3) | alle, im Protokoll beim Nieser | Mehrheit, Gleichstand: der Nieser zählt | Nieser gestrichen, ein Doppelnieser verliert seinen Stempel |
 | Taschentuch-Status (§4.4) | alle, auch für sich selbst | Mehrheit, Gleichstand: abgelehnt | nur jeder zweite Nieser zählt, für den ganzen Tag |
 | Anzeige Nies-Sabotage (§5.1) | nur die geschädigte Person | Mehrheit, Gleichstand: abgelehnt | Geschädigte +1, Beschuldigte −1 |
 | Anzeige Betrug (§5.2) | alle | alle Stimmberechtigten Ja | Ausschluss für 1 bis 30 Tage |

@@ -8,11 +8,12 @@ import nieserverwaltung.db.DayClosures
 import nieserverwaltung.db.Exclusions
 import nieserverwaltung.db.Requests
 import nieserverwaltung.db.Sneezes
+import nieserverwaltung.db.StampRedemptions
 import nieserverwaltung.db.Users
 import nieserverwaltung.domain.Calendar
 import nieserverwaltung.domain.DayInput
 import nieserverwaltung.domain.DayScore
-import nieserverwaltung.domain.Regelwerk20
+import nieserverwaltung.domain.StampCard
 import nieserverwaltung.domain.Scoring
 import nieserverwaltung.domain.SneezeFact
 import nieserverwaltung.domain.SneezeStatus
@@ -25,6 +26,8 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -43,7 +46,6 @@ sealed interface ReportOutcome {
         val sneezer: User,
         val weight: Int,
         val unconfirmed: Boolean,
-        val jokerDowngraded: Boolean,
     ) : ReportOutcome
 }
 
@@ -56,7 +58,8 @@ data class Tile(
     val user: User,
     val score: DayScore,
     val place: String,
-    val jokerLeft: Boolean,
+    val card: StampCard,
+    val redeemedToday: Int,
     val birthday: Boolean,
     val crown: Boolean,
     val excluded: Boolean,
@@ -118,12 +121,7 @@ class SneezeService(private val app: App) {
                     else -> kind
                 }
             }
-            var weight = if (requestedWeight == 2) 2 else 1
-            var downgraded = false
-            if (weight == 2 && jokersUsed(sneezer.id, today) >= Regelwerk20.DOPPEL_JOKER_PRO_TAG) {
-                weight = 1
-                downgraded = true
-            }
+            val weight = if (requestedWeight == 2) 2 else 1
             val now = app.clock.millis()
             val seq = nextCounter("sneeze:${today.year}").toInt()
             val id = Sneezes.insert {
@@ -147,7 +145,7 @@ class SneezeService(private val app: App) {
                 }
                 it[status] = SneezeStatus.ACTIVE.name
             }[Sneezes.id]
-            ReportOutcome.Booked(id, caseNo(today.year, seq), sneezer, weight, chosen == null, downgraded)
+            ReportOutcome.Booked(id, caseNo(today.year, seq), sneezer, weight, chosen == null)
         }
         if (outcome is ReportOutcome.Booked) app.events.todayChanged()
         return outcome
@@ -206,10 +204,39 @@ class SneezeService(private val app: App) {
 
     // ---------- Gemeinsame Abfragen (nur in Transaktionen) ----------
 
-    internal fun jokersUsed(userId: Int, day: LocalDate): Int =
-        Sneezes.selectAll().where {
-            (Sneezes.userId eq userId) and (Sneezes.day eq day.toString()) and (Sneezes.weight eq 2)
-        }.count { it[Sneezes.status] == SneezeStatus.ACTIVE.name || it[Sneezes.status] == SneezeStatus.EXPIRED.name }
+    private fun isValidRow(r: ResultRow) = r[Sneezes.status] == SneezeStatus.ACTIVE.name && r[Sneezes.witnessId] != null
+
+    /** Stempelkarte im Jahr [year]: gültige Doppelnieser und eingelöste Karten dieses Jahres (§3.4.1 bis §3.4.3). */
+    internal fun stampCard(userId: Int, year: Int): StampCard {
+        val range = { col: org.jetbrains.exposed.v1.core.Column<String> -> (col greaterEq "$year-01-01") and (col lessEq "$year-12-31") }
+        val excluded = Exclusions.selectAll().where { (Exclusions.userId eq userId) and range(Exclusions.day) }.map { it[Exclusions.day] }.toSet()
+        val stamps = Sneezes.selectAll().where { (Sneezes.userId eq userId) and (Sneezes.weight eq 2) and range(Sneezes.day) }
+            .count { isValidRow(it) && it[Sneezes.day] !in excluded }
+        val redeemed = StampRedemptions.selectAll().where { (StampRedemptions.userId eq userId) and range(StampRedemptions.day) }.count().toInt()
+        return StampCard(stamps, app.stampCard, redeemed)
+    }
+
+    /**
+     * Löst eine volle Stempelkarte für heute ein (§3.4.2): nur mit Arbeitsort, nicht ausgeschlossen und mit mindestens
+     * einem eigenen gültigen Nieser heute.
+     */
+    fun redeem(user: User) {
+        val today = app.today()
+        db.write {
+            val u = Users.selectAll().where { Users.id eq user.id }.single().let(User::from)
+            if (u.workplace(officeSiteMap()) == null) throw UserError("Bitte zuerst Ihren Arbeitsort wählen.")
+            if (isExcluded(u.id, today)) throw UserError("Sie sind heute ausgeschlossen (§5.2).")
+            val hasValid = Sneezes.selectAll().where { (Sneezes.userId eq u.id) and (Sneezes.day eq today.toString()) }.any(::isValidRow)
+            if (!hasValid) throw UserError("Einlösen geht erst nach einem eigenen gültigen Nieser am selben Tag (§3.4.2).")
+            if (stampCard(u.id, today.year).available < 1) throw UserError("Keine volle Stempelkarte vorhanden.")
+            StampRedemptions.insert {
+                it[userId] = u.id
+                it[day] = today.toString()
+                it[createdAt] = app.clock.millis()
+            }
+        }
+        app.events.todayChanged()
+    }
 
     internal fun isExcluded(userId: Int, day: LocalDate): Boolean =
         !Exclusions.selectAll().where { (Exclusions.userId eq userId) and (Exclusions.day eq day.toString()) }.empty()
@@ -220,11 +247,12 @@ class SneezeService(private val app: App) {
         val sneezes = Sneezes.selectAll().where { Sneezes.day eq d }.toList()
         val accepted = Requests.selectAll().where { (Requests.day eq d) and (Requests.status eq "ACCEPTED") }.toList()
         val excluded = Exclusions.selectAll().where { Exclusions.day eq d }.map { it[Exclusions.userId] }.toSet()
+        val redemptions = StampRedemptions.selectAll().where { StampRedemptions.day eq d }.map { it[StampRedemptions.userId] }
         val friday13 = Calendar.isFriday13(day)
         return users.associate { u ->
             u.id to DayInput(
                 sneezes = sneezes.filter { it[Sneezes.userId] == u.id }.map {
-                    SneezeFact(it[Sneezes.weight], SneezeStatus.valueOf(it[Sneezes.status]), it[Sneezes.witnessId] != null)
+                    SneezeFact(it[Sneezes.weight] == 2, SneezeStatus.valueOf(it[Sneezes.status]), it[Sneezes.witnessId] != null)
                 },
                 tissue = accepted.any { it[Requests.kind] == "TISSUE" && it[Requests.targetUserId] == u.id },
                 excluded = u.id in excluded,
@@ -232,6 +260,7 @@ class SneezeService(private val app: App) {
                 birthday = Calendar.isBirthday(u.birthMonth, u.birthDay, day),
                 sabotageGained = accepted.count { it[Requests.kind] == "SABOTAGE" && it[Requests.createdBy] == u.id },
                 sabotageLost = accepted.count { it[Requests.kind] == "SABOTAGE" && it[Requests.targetUserId] == u.id },
+                redeemed = redemptions.count { it == u.id },
             )
         }
     }
@@ -258,7 +287,8 @@ class SneezeService(private val app: App) {
                     user = u,
                     score = Scoring.score(input),
                     place = places.short(u.workOfficeId, u.workHomeOffice),
-                    jokerLeft = jokersUsed(u.id, day) < Regelwerk20.DOPPEL_JOKER_PRO_TAG,
+                    card = stampCard(u.id, day.year),
+                    redeemedToday = input.redeemed,
                     birthday = input.birthday,
                     crown = u.id in crowned,
                     excluded = input.excluded,

@@ -21,7 +21,7 @@ Ein einziges Kotlin-JAR, eine SQLite-Datei, nichts vorab zu konfigurieren.
 
 ## Funktionen
 
-- Ein Tap pro Nieser, lange drücken für den Doppelnieser (ein Joker pro Tag), zehn Sekunden zum Rückgängigmachen
+- Ein Tap pro Nieser, lange drücken für den Doppelnieser (zählt einfach, gibt einen Stempel, volle Stempelkarten bringen einen Nieser extra), zehn Sekunden zum Rückgängigmachen
 - Zeugen nach Arbeitsort: selbes Büro sofort, Nachbarbüro oder Video mit einer Aussage, eigene Nieser wartet auf ein
   „Gesundheit!“ der anderen
 - Standorte und Büros, Home-Office, Arbeitsort mit einem Tap umschalten
@@ -57,7 +57,7 @@ Beim ersten Start steht das Initialpasswort für `admin` einmalig im Log. Dann `
 anmelden, Passwort ändern, die Behörde einrichten und sich vereidigen. Die Accounts der anderen legt die Amtsleitung
 unter Dienstausweis, Verwaltung an.
 
-Port, Bind-Adresse und Datenverzeichnis sind optional (`--port`, `--host`, `--data-dir`). Als Dienst mit systemd
+Port, Bind-Adresse und Datenverzeichnis sind optional (`--port`, `--host`, `--data-dir`), ebenso die Größe der Stempelkarte (`--stempelkarte`, Standard 5). Als Dienst mit systemd
 und hinter einem Reverse-Proxy siehe [Betrieb](docs/betrieb.md).
 
 ## Dokumentation
@@ -67,7 +67,7 @@ und hinter einem Reverse-Proxy siehe [Betrieb](docs/betrieb.md).
 - [Sicherheit](docs/sicherheit.md): was die App schützt und was der Betreiber tun sollte
 - [Entwicklung](docs/entwicklung.md): Bauen, Tests, Release, Abhängigkeiten, Projektaufbau, Endpunkte
 - [Lizenzen](docs/lizenzen.md): eingebundene Fremdkomponenten
-- [Regelwerk 2.0](gesundheit-uebergabe/REGELWERK.md) und [Spezifikation](gesundheit-uebergabe/SPEC.md)
+- [Regelwerk 3.0](gesundheit-uebergabe/REGELWERK.md) und [Spezifikation](gesundheit-uebergabe/SPEC.md)
 
 ## Warum
 

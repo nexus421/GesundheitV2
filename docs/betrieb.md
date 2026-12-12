@@ -3,7 +3,7 @@
 ## Start
 
 ```bash
-java -jar nieserverwaltung.jar [--port 8080] [--host 0.0.0.0] [--data-dir ./data]
+java -jar nieserverwaltung.jar [--port 8080] [--host 0.0.0.0] [--data-dir ./data] [--stempelkarte 5]
 ```
 
 | Argument            | Standard  | Bedeutung                                                                |
@@ -11,6 +11,7 @@ java -jar nieserverwaltung.jar [--port 8080] [--host 0.0.0.0] [--data-dir ./data
 | `--port <zahl>`     | `8080`    | Port                                                                     |
 | `--host <adresse>`  | `0.0.0.0` | Bind-Adresse, hinter einem Reverse-Proxy `127.0.0.1`                     |
 | `--data-dir <pfad>` | `./data`  | Datenverzeichnis mit `nieserverwaltung.db` und `avatare/`, wird angelegt |
+| `--stempelkarte <zahl>` | `5` | Stempel pro Stempelkarte (§3.4.1), 1 bis 99. Gilt sofort, auch für laufende Karten, und steht so im Regelwerk |
 | `--version`         |           | Version ausgeben                                                         |
 | `--help`            |           | Hilfe                                                                    |
 

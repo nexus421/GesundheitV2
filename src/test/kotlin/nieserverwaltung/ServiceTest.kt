@@ -41,10 +41,10 @@ class TestClock(var now: Instant) : Clock() {
 val BERLIN: ZoneId = ZoneId.of("Europe/Berlin")
 
 /** Fertig eingerichtete Instanz: Admin "admin" und "kim" in Büro 1, "lou" in Büro 2 (selber Standort). */
-class Fixture(start: ZonedDateTime = ZonedDateTime.of(2026, 11, 27, 9, 0, 0, 0, BERLIN)) {
+class Fixture(start: ZonedDateTime = ZonedDateTime.of(2026, 11, 27, 9, 0, 0, 0, BERLIN), stampCard: Int = 5) {
     val dir: Path = Files.createTempDirectory("nv-test")
     val clock = TestClock(start.toInstant())
-    val app = App(dir, clock)
+    val app = App(dir, clock, stampCard)
     val adminPw: String = app.bootstrap()!!
     val sig = javax.imageio.ImageIO.read(javaClass.getResourceAsStream("/test-unterschrift.png")).let { img ->
         java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(img, "png", it) }.toByteArray()
@@ -143,22 +143,78 @@ class ServiceTest {
         assertEquals(listOf(WitnessKind.VIDEO), r.options)
     }
 
-    @Test fun `Doppelnieser-Joker einmal pro Tag (§3_4_1)`() {
-        val a = app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked
-        assertEquals(2, a.weight)
-        val b = app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked
-        assertEquals(1, b.weight)
-        assertTrue(b.jokerDowngraded)
-        // Am naechsten Tag wieder verfuegbar
-        f.clock.advance(Duration.ofDays(1))
-        assertEquals(2, (app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked).weight)
+    private fun double(n: Int) = repeat(n) { app.sneezes.report(f.admin, f.kim.id, 2, null) }
+    private fun kimTile() = app.sneezes.today(f.kim).tiles.first { it.user.id == f.kim.id }
+
+    @Test fun `Doppelnieser zaehlt einfach und gibt einen Stempel, ohne Tageslimit (§3_4_1)`() {
+        double(3)
+        assertEquals(3, kimTile().score.points)
+        assertEquals(3, kimTile().card.stamps)
+        assertEquals(0, kimTile().card.available)
     }
 
-    @Test fun `Rueckgaengig nur Melder, nur kurz, gibt Joker zurueck`() {
+    @Test fun `volle Karte einloesen gibt einen Nieser, danach ist sie verbraucht (§3_4_2)`() {
+        double(5)
+        assertEquals(1, kimTile().card.available)
+        app.sneezes.redeem(f.kim)
+        assertEquals(6, kimTile().score.points)
+        assertEquals(1, kimTile().redeemedToday)
+        assertEquals(0, kimTile().card.available)
+        assertFailsWith<UserError> { app.sneezes.redeem(f.kim) }
+    }
+
+    @Test fun `zwei volle Karten an einem Tag einloesen`() {
+        double(10)
+        app.sneezes.redeem(f.kim)
+        app.sneezes.redeem(f.kim)
+        assertEquals(12, kimTile().score.points)
+    }
+
+    @Test fun `Einloesen nur mit eigenem gueltigem Nieser am selben Tag (§3_4_2)`() {
+        double(5)
+        f.clock.advance(Duration.ofDays(1))
+        assertFailsWith<UserError> { app.sneezes.redeem(f.kim) }
+        val own = app.sneezes.report(f.kim, f.kim.id, 1, null) as ReportOutcome.Booked
+        assertFailsWith<UserError> { app.sneezes.redeem(f.kim) }
+        app.sneezes.confirm(f.admin, own.sneezeId, null)
+        app.sneezes.redeem(f.kim)
+        assertEquals(2, kimTile().score.points)
+    }
+
+    @Test fun `Stempel und Karten verfallen am Jahresende (§3_4_3)`() {
+        f.clock.now = ZonedDateTime.of(2026, 12, 31, 10, 0, 0, 0, BERLIN).toInstant()
+        double(5)
+        f.clock.now = ZonedDateTime.of(2027, 1, 4, 10, 0, 0, 0, BERLIN).toInstant()
+        app.sneezes.report(f.admin, f.kim.id, 1, null)
+        assertEquals(0, kimTile().card.stamps)
+        assertFailsWith<UserError> { app.sneezes.redeem(f.kim) }
+    }
+
+    @Test fun `Kartengroesse kommt aus dem Startparameter`() {
+        val small = Fixture(stampCard = 2)
+        try {
+            repeat(4) { small.app.sneezes.report(small.admin, small.kim.id, 2, null) }
+            assertEquals(2, small.app.sneezes.today(small.kim).tiles.first { it.user.id == small.kim.id }.card.available)
+        } finally {
+            small.close()
+        }
+    }
+
+    @Test fun `Amtsblatt meldet den Tagessieg mit eingeloester Stempelkarte`() {
+        double(5)
+        repeat(5) { app.sneezes.report(f.kim, f.lou.id, 1, WitnessKind.VIDEO) }
+        app.sneezes.redeem(f.kim)
+        f.clock.advance(Duration.ofHours(16))
+        app.closing.closeDue()
+        val head = app.db.read { nieserverwaltung.db.Gazettes.selectAll().single()[nieserverwaltung.db.Gazettes.headline] }
+        assertEquals("Stempelkarte eingelöst: Kim sichert sich den Tagessieg", head)
+    }
+
+    @Test fun `Rueckgaengig nur Melder, nur kurz`() {
         val a = app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked
         assertFailsWith<UserError> { app.sneezes.undo(f.kim, a.sneezeId) }
         app.sneezes.undo(f.admin, a.sneezeId)
-        assertEquals(2, (app.sneezes.report(f.admin, f.kim.id, 2, null) as ReportOutcome.Booked).weight)
+        assertEquals(0, kimTile().card.stamps)
         val c = app.sneezes.report(f.admin, f.kim.id, 1, null) as ReportOutcome.Booked
         f.clock.advance(Duration.ofSeconds(30))
         assertFailsWith<UserError> { app.sneezes.undo(f.admin, c.sneezeId) }
@@ -176,7 +232,7 @@ class ServiceTest {
 
     @Test fun `Tagesabschluss verfallen Sieger idempotent`() {
         // Tag 1 (27.11.): Kim 2, Lou 2 (Gleichstand), Admin 1 unbestaetigt
-        app.sneezes.report(f.admin, f.kim.id, 2, null)
+        repeat(2) { app.sneezes.report(f.admin, f.kim.id, 1, null) }
         app.sneezes.report(f.lou, f.lou.id, 1, null).let { app.sneezes.confirm(f.kim, (it as ReportOutcome.Booked).sneezeId, WitnessKind.NEIGHBOR) }
         app.sneezes.report(f.kim, f.lou.id, 1, WitnessKind.VIDEO)
         val pending = app.sneezes.report(f.admin, f.admin.id, 1, null) as ReportOutcome.Booked

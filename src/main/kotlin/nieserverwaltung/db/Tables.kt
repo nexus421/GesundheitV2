@@ -91,6 +91,7 @@ object Sneezes : Table("sneeze") {
     val day = text("day")
     val userId = integer("user_id")
     val reporterId = integer("reporter_id")
+    /** 2 = als Doppelnieser markiert (§3.4.1). Gezählt wird jeder Nieser einfach. */
     val weight = integer("weight")
     val createdAt = long("created_at")
     val sneezerOfficeId = integer("sneezer_office_id").nullable()
@@ -180,4 +181,13 @@ object Gazettes : Table("gazette") {
     val bodyJson = text("body_json")
     val createdAt = long("created_at")
     override val primaryKey = PrimaryKey(day)
+}
+
+/** Eingelöste Stempelkarten (§3.4.2). */
+object StampRedemptions : Table("stamp_redemption") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id")
+    val day = text("day")
+    val createdAt = long("created_at")
+    override val primaryKey = PrimaryKey(id)
 }

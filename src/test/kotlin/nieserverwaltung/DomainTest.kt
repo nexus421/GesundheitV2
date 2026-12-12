@@ -7,22 +7,35 @@ import java.time.ZoneId
 import kotlin.test.*
 
 class ScoringTest {
-    private fun ok(weight: Int = 1) = SneezeFact(weight, SneezeStatus.ACTIVE, witnessed = true)
+    private fun ok(double: Boolean = false) = SneezeFact(double, SneezeStatus.ACTIVE, witnessed = true)
 
     @Test fun `ein gueltiger Nieser gibt einen Punkt (§6_1)`() {
         assertEquals(1, Scoring.score(DayInput(listOf(ok()))).points)
     }
 
-    @Test fun `Doppelnieser zaehlt zwei (§3_4_1)`() {
-        assertEquals(3, Scoring.score(DayInput(listOf(ok(2), ok()))).points)
+    @Test fun `Doppelnieser zaehlt einfach (§3_4_1)`() {
+        assertEquals(2, Scoring.score(DayInput(listOf(ok(double = true), ok()))).points)
+    }
+
+    @Test fun `eingeloeste Karte zaehlt eins, ohne Faktor und ohne Taschentuch (§3_4_2)`() {
+        val r = Scoring.score(DayInput(List(3) { ok() }, tissue = true, friday13 = true, birthday = true, redeemed = 2))
+        assertEquals(2, r.bonus)
+        assertEquals(1 * 6 + 2, r.points)
+    }
+
+    @Test fun `eingeloeste Karte zaehlt nur mit eigenem gueltigem Nieser (§3_4_2)`() {
+        val unbezeugt = SneezeFact(false, SneezeStatus.ACTIVE, witnessed = false)
+        assertEquals(0, Scoring.score(DayInput(listOf(unbezeugt), redeemed = 1)).points)
+        assertEquals(0, Scoring.score(DayInput(List(2) { ok() }, excluded = true, redeemed = 1)).points)
+        assertEquals(2, Scoring.score(DayInput(listOf(ok()), redeemed = 1)).points)
     }
 
     @Test fun `ohne Zeugen, rueckgaengig, gestrichen oder verfallen zaehlt nicht`() {
         val s = listOf(
-            SneezeFact(1, SneezeStatus.ACTIVE, witnessed = false),
-            SneezeFact(1, SneezeStatus.UNDONE, witnessed = true),
-            SneezeFact(1, SneezeStatus.STRUCK, witnessed = true),
-            SneezeFact(1, SneezeStatus.EXPIRED, witnessed = false),
+            SneezeFact(false, SneezeStatus.ACTIVE, witnessed = false),
+            SneezeFact(false, SneezeStatus.UNDONE, witnessed = true),
+            SneezeFact(false, SneezeStatus.STRUCK, witnessed = true),
+            SneezeFact(false, SneezeStatus.EXPIRED, witnessed = false),
             ok(),
         )
         assertEquals(1, Scoring.score(DayInput(s)).raw)
@@ -66,6 +79,30 @@ class ScoringTest {
         assertEquals(setOf("a", "b"), Scoring.winners(mapOf("a" to 3, "b" to 3, "c" to 1)))
         assertEquals(emptySet(), Scoring.winners(mapOf("a" to 0, "b" to -1)))
         assertEquals(emptySet(), Scoring.winners(emptyMap<String, Int>()))
+    }
+}
+
+class StampCardTest {
+    @Test fun `fuenf Stempel ergeben eine volle Karte, danach beginnt eine neue (§3_4_1)`() {
+        val c = StampCard(stamps = 7, size = 5, redeemed = 0)
+        assertEquals(1, c.full)
+        assertEquals(2, c.progress)
+        assertEquals(1, c.available)
+    }
+
+    @Test fun `eingeloeste Karten sind nicht mehr verfuegbar`() {
+        assertEquals(1, StampCard(stamps = 10, size = 5, redeemed = 1).available)
+        assertEquals(0, StampCard(stamps = 10, size = 5, redeemed = 2).available)
+    }
+
+    @Test fun `gestrichener Stempel nach Einloesung macht nichts negativ`() {
+        val c = StampCard(stamps = 4, size = 5, redeemed = 1)
+        assertEquals(0, c.available)
+        assertEquals(4, c.progress)
+    }
+
+    @Test fun `kleinere Karte gilt sofort`() {
+        assertEquals(2, StampCard(stamps = 7, size = 3, redeemed = 0).available)
     }
 }
 
@@ -148,6 +185,15 @@ class ConfigTest {
         assertEquals(8080, c.port)
         assertEquals("0.0.0.0", c.host)
         assertEquals("data", c.dataDir.toString())
+        assertEquals(5, c.stampCard)
+    }
+
+    @Test fun stempelkarte() {
+        assertEquals(4, Config.parse(arrayOf("--stempelkarte", "4")).stampCard)
+        assertEquals(7, Config.parse(arrayOf("--stempelkarte=7")).stampCard)
+        assertFailsWith<IllegalArgumentException> { Config.parse(arrayOf("--stempelkarte", "0")) }
+        assertFailsWith<IllegalArgumentException> { Config.parse(arrayOf("--stempelkarte", "100")) }
+        assertFailsWith<IllegalArgumentException> { Config.parse(arrayOf("--stempelkarte", "fünf")) }
     }
 
     @Test fun argumente() {
