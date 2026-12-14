@@ -6,7 +6,7 @@ plugins {
 
 group = "nieserverwaltung"
 // Muss zum Release-Tag passen: Tag v0.1.0 braucht version = "0.1.0" (siehe .github/workflows/release.yml).
-version = "0.2.0"
+version = "0.3.0"
 
 kotlin {
     // Der Hersteller ist mit festgelegt, damit Gradle keine andere Distribution unterschiebt.
