@@ -51,6 +51,10 @@ Hintergrund: Es gab eine Android-App (2021, offline, „Nieser des Tages“, Jah
 | Ehrenregel | Eine per Regelantrag beschlossene neue Regel (ab §14). Die App prüft sie nicht; sie wird über §1 und Einsprüche durchgesetzt (§11.5). |
 | Hauptfassung / Unterfassung | Regelwerks-Version `3.0` bzw. `2.1` (Abschnitt 6.3). |
 | Amtsblatt | Automatische Tageszusammenfassung, erscheint mit dem Tagesabschluss. |
+| Dienstgrad | Stufe der Laufbahn nach allen gültigen Niesern seit der Vereidigung (Abschnitt 5.11). Die Amtsleitung führt zusätzlich den Ehrentitel „Schnupfkanzler“. |
+| Gesundheits-Ausweis | Der Dienstausweis als Karte im Scheckkartenformat, zum Drucken und als Bild (Abschnitt 7.1). |
+| Akte | Personalakte einer Person: Ausweis, Laufbahn, Personalien, Statistik. Für alle Mitstreiter sichtbar. |
+| Bescheid | Ein entschiedener Antrag als druckbares Schriftstück. |
 
 ---
 
@@ -111,7 +115,7 @@ Schritte:
 2. **Das Regelwerk.** Die Paragraphen der aktuellen Fassung (inkl. Ehrenregeln) als Karten zum Durchwischen (oder Weiter-Knopf). Wer schneller als 1 Sekunde pro Karte weiterklickt, bekommt den Stempel „GELESEN?! NA GUT.“ (nur Gag, kein Zwang). Die Karte §1 lässt sich erst nach 2 Sekunden weiterklicken.
 3. **Die Kontrollfragen.** Zwei zufällige Fragen aus einem Pool von vier (`domain/Quiz.kt`, Anhang B), je drei Antworten in zufälliger Reihenfolge. Weiter geht es erst, wenn beide richtig beantwortet sind. Eine falsche Antwort wird durchgestrichen und gesperrt, dazu „Falsch. Lesen Sie §… nochmal.“ Wer mindestens einmal falsch lag, bekommt dauerhaft den Stempel „NIMMT ES NICHT SO GENAU“ auf dem Dienstausweis (`app_user.careless`). Nur die Amtsleitung kann ihn in der Verwaltung löschen. Die Prüfung läuft im Browser, das Formular meldet den Vermerk mit (§1 genügt). Die Fragen kommen nur bei der ersten Vereidigung, nicht bei einer neuen Hauptfassung.
 4. **Die Unterschrift.** Unterschriftsfeld (Canvas, Finger oder Maus), darf nicht leer sein. Danach Knopf „Ich schwöre beim Spirit of the Game“, der **3 Sekunden gedrückt gehalten** werden muss (Fortschrittsring). Loslassen vorher: „Das war ein Doppelnieser. Nochmal.“
-5. **Der Dienstausweis.** Stempel „VEREIDIGT“-Animation, Anzeige des Nieser-Ausweises: Avatar, Anzeigename, Ausweisnummer (fortlaufend, z. B. `NV-0007`), Datum, Regelwerks-Version. Eintrag im Amtsblatt: „Neuzugang vereidigt: Name“.
+5. **Der Dienstausweis.** Stempel „VEREIDIGT“-Animation, Anzeige der Vorderseite des Gesundheits-Ausweises (7.1): Avatar, Anzeigename, Ausweisnummer (fortlaufend, z. B. `NV-0007`), Datum, Regelwerks-Version. Eintrag im Amtsblatt: „Neuzugang vereidigt: Name“.
 
 Gespeichert wird: Profil, Unterschrift (PNG der Canvas-Zeichnung) mit Zeitstempel und Regelwerks-Version. Die Unterschriftenliste im Regelwerk-Screen wird daraus erzeugt.
 
@@ -132,7 +136,7 @@ Gespeichert wird: Profil, Unterschrift (PNG der Canvas-Zeichnung) mit Zeitstempe
 - **Tap auf eine Kachel** = Nieser dieser Person melden. **Jeder darf für jeden melden**, auch für sich selbst.
 - **Langes Drücken (≥ 600 ms)** = Doppel- oder Mehrfachnieser melden (§3.4.1), ein Stempel unabhängig von der Anzahl. Er zählt als ein Nieser und gibt, sobald er gültig ist, einen Stempel. Kein Tageslimit. Die Kachel zeigt den Stand der Stempelkarte („Karte 3/5“).
 - Rückmeldung: Stempel „VERBUCHT“ auf der Kachel, Toast mit Aktenzeichen (`JJJJ/laufende Nummer`, z. B. `2026/0815`) und zufälligem Amtsspruch.
-- **Rückgängig:** 10 Sekunden lang zeigt der Toast „Rückgängig“. Nur die meldende Person kann das. Der Nieser wird dann endgültig gelöscht (ein Doppelnieser mit seinem Stempel). Danach ist eine Korrektur nur per Einspruch möglich.
+- **Rückgängig:** 30 Sekunden lang zeigt der Toast „Rückgängig“, dazu groß den Namen der gemeldeten Person, damit ein Fehltipp sofort auffällt. Nur die meldende Person kann das. Der Nieser wird dann endgültig gelöscht (ein Doppelnieser mit seinem Stempel). Danach ist eine Korrektur nur per Einspruch möglich. Einen Bestätigungsdialog vor dem Melden gibt es bewusst nicht (Anhang A, 14.12.2026).
 - Nieser können nur für den laufenden Tag gemeldet werden, Zeitstempel = jetzt. Kein Nachtragen für vergangene Tage (§11.3).
 - Gesperrte oder nicht vereidigte Personen können weder melden noch gemeldet werden. Für ausgeschlossene Personen (§5.2) ist ihre Kachel gesperrt (Siegel „AUSGESCHLOSSEN“); sie selbst dürfen weiter für andere melden, bezeugen und abstimmen.
 - Die App prüft weder die 3-Sekunden-Regel (§3.4) noch die Arbeitszeit (§3.5): Ein Tap ist ein Nieser. Wer zu oft oder in der Pause tippt, riskiert Einspruch. Beim allerersten Melden erscheint einmalig der Hinweis „Gezählt wird nur während der Arbeitszeit. Pausen zählen nicht (§3.5).“
@@ -162,6 +166,8 @@ Die App prüft die Aussagen nicht technisch. Videos laufen außerhalb der App (T
 **Wer allein im Büro sitzt**, hat niemanden mit `SAME_OFFICE`; das ergibt sich automatisch aus der Tabelle (dann Nachbarbüro oder Video).
 
 **Unbestätigte Nieser:** Ein Nieser ohne Zeugen bis Mitternacht zählt **nicht** (§3.3, §12). Er bleibt im Protokoll als „verfallen, ohne Zeugen“ sichtbar.
+
+**Zurückziehen:** Eine Selbstmeldung (Fall B) kann die meldende Person jederzeit bis Mitternacht zurückziehen, solange niemand sie bezeugt hat. Knopf „Zurückziehen“ in der eigenen Wartebox auf Heute, mit Rückfrage. Der Nieser bekommt den Status `WITHDRAWN`, zählt nicht, gibt keinen Stempel und bleibt im Protokoll als „zurückgezogen“ stehen. Prüfung und Änderung laufen in einer Schreibtransaktion, ein gleichzeitiges „Gesundheit!“ gewinnt entweder ganz oder gar nicht. Ein bezeugter Nieser lässt sich nicht zurückziehen, dann bleibt nur der Einspruch.
 
 ### 5.4 Taschentuch-Status (§4.4)
 
@@ -252,7 +258,28 @@ Erscheint mit jedem Tagesabschluss. Inhalt aus Vorlagen erzeugt (keine KI, keine
 - Nieser des Tages, Gesamtzahl gültiger Nieser, Top 3.
 - Urteile des Tages (Anträge mit Ergebnis).
 - Neue Abzeichen, Neuzugänge, neue Regelwerks-Fassung.
+- Beförderungen des Tages (5.11): „Name trägt jetzt den Dienstgrad …“.
+- Dienstjubiläen: jedes volle Jahr seit der Vereidigung (29.02. in Nicht-Schaltjahren am 28.02.).
+- Bei jedem Urteil ein Link zum Bescheid.
 - An Tagen ohne Nieser: „Ruhe im Amt. Keine besonderen Vorkommnisse.“
+
+### 5.11 Dienstgrade
+
+Jede Person hat einen Dienstgrad nach der Zahl ihrer gültigen Nieser seit der Vereidigung (bezeugt, nicht gestrichen, nicht an einem Ausschlusstag). Die Zählung beginnt zum Jahreswechsel nicht neu. Streicht ein Einspruch nachträglich Nieser, kann der Dienstgrad auch wieder sinken. Reine Funktion in `domain/Ranks.kt`.
+
+| Ab gültigen Niesern | Dienstgrad |
+| --- | --- |
+| 0 | Niesanwärter |
+| 1 | Nieser auf Probe |
+| 10 | Niesassistent |
+| 25 | Niessekretär |
+| 50 | Oberniessekretär |
+| 100 | Niesinspektor |
+| 200 | Oberniesrat |
+| 400 | Regierungsniesdirektor |
+| 750 | Ministerialniesdirigent |
+
+Die Amtsleitung führt zusätzlich zum Dienstgrad den Ehrentitel **„Schnupfkanzler“**. Er bringt beim Spielen keine Sonderrechte. Der Dienstgrad steht auf der Kachel, auf dem Ausweis, in der Akte, im Personalverzeichnis und in der Rangliste der Ruhmeshalle.
 
 ---
 
@@ -347,6 +374,15 @@ Verwendung in der App:
 - Groß: „Nieser des Jahres“ als Urkunde (5.9).
 - Logo und PWA-Icon: Schild mit „Gesundheit“ oben und „Nieserverwaltung“ unten. Favicon (16/32 px): nur das gelbe Schild mit großem „G“, weil Text dort unlesbar ist.
 
+### 7.1 Gesundheits-Ausweis
+
+Der Dienstausweis als Karte im Format ID-1 (85,6 × 54 mm), Vorder- und Rückseite. Er soll sofort als Ausweis erkennbar sein und ebenso sofort als Spaß: Ortsschild-Gelb, das eigene Dienstsiegel, das gelbe „G“-Schild und „NV“ statt eines Landeskürzels, senkrecht am Rand „Kein amtliches Dokument · Gesundheit!“. Kein Bundesadler, keine Hoheitszeichen.
+
+- **Vorderseite:** Kopfband „Gesundheits-Ausweis“ mit mehrsprachiger Unterzeile, rote Ausweisnummer, Lichtbild (Foto oder Nase), Siegel und Hologramm-Fleck, Felder mit zweisprachiger Beschriftung: Anzeigename, Ehrentitel (nur Amtsleitung), Dienstgrad, Vereidigt am, Gültig bis („Nächste Hauptfassung“), Nasenform, Augenfarbe („tränend“), Fassung, darunter die Unterschrift aus der Vereidigung. Stempel „ABGELAUFEN“, solange die aktuelle Hauptfassung nicht unterschrieben ist, „RUHEND“ bei gesperrten Accounts.
+- **Rückseite:** Band „Nur gültig in Verbindung mit einem Taschentuch“, Arbeitsort, besondere Kennzeichen aus der Statistik (Lieblings-Niesstunde, Doppelnieser, Zeuge), Auszeichnungen als kleine Schilder, Vermerke als Stempel (Amtsleitung, Dienstjahre, „Nimmt es nicht so genau“, „Zieht gern zurück“ ab drei zurückgezogenen Niesern), maschinenlesbare Zone mit drei Zeilen zu 30 Zeichen und echten Prüfziffern (7, 3, 1).
+- **Technik:** Der Server erzeugt beide Seiten als eigenständige SVGs (`web/IdCard.kt`) mit eingebetteten Schriften (Barlow, Barlow Condensed, Comic Neue), Siegel, Avatar und Unterschrift als `data:`-URL. Eigene CSP, ETag für 304-Antworten. Der PNG-Download entsteht wie beim Schild im Browser über ein Canvas in doppelter Größe (1712 × 1080). Die Druckseite stellt beide Seiten in Originalgröße nebeneinander auf A4 quer, zum Ausschneiden und Falten.
+- Den Ausweis jeder Person dürfen alle eingeloggten, vereidigten Mitstreiter sehen, drucken und laden. Der Geburtstag steht nicht darauf.
+
 ---
 
 ## 8. Screens
@@ -365,7 +401,10 @@ Mobile first (Handy hochkant), funktioniert auch am Desktop. Auf dem Handy unten
 
 Zusätzlich:
 
-- **Dienstausweis** (Overlay über Profil): Avatar, Name, Ausweisnummer, Vereidigungsdatum, Fassung, Abzeichen, Dienstsiegel, Profil bearbeiten, Passwort ändern, „Überall abmelden“.
+- **Dienstausweis** (über das Profil): eigener Gesundheits-Ausweis (7.1) mit Drucken und PNG, Laufbahn, Personalien, Statistik, Profil bearbeiten, Passwort ändern, „Überall abmelden“, Links zur eigenen Akte und zum Personalverzeichnis.
+- **Personalverzeichnis** (`/personal`, Knopf in der Ruhmeshalle und auf dem Dienstausweis): alle vereidigten, nicht gelöschten Accounts mit Avatar, Ausweisnummer, Dienstgrad, Ehrentitel und Zahl der gültigen Nieser, Stempel „ABGELAUFEN“ oder „RUHEND“. Darunter die Laufbahnordnung.
+- **Akte** (`/akte/{id}`): Gesundheits-Ausweis der Person mit Drucken und PNG, Laufbahn mit Fortschritt, Personalien, Statistik (Tagessiege, Abzeichen, Doppelnieser, Zeuge, Lieblingsstunde, Einsprüche, zurückgezogene Nieser). Jeder Name in Ruhmeshalle, Amtsblatt, Protokoll, Bescheid und Unterschriftenliste führt dorthin. Gelöschte Accounts haben keine Akte.
+- **Bescheid** (`/bescheid/{id}`, aus Urteil und Amtsblatt): Aktenzeichen, Datum, Adressat, Betreff, Tenor mit Stempel, Rechtsfolge, Gründe mit Stimmergebnis, Begründung des Antrags, Rechtsbehelfsbelehrung („Gegen diesen Bescheid ist kein Rechtsmittel gegeben …“), Siegel, maschinell erstellt und ohne Unterschrift gültig. Druckbar wie die Urkunde.
 - **Amtsstube** (Vereidigung, Abschnitt 4).
 - **Verwaltung** (nur Admin, über Profil erreichbar): Accounts, Standorte und Büros, Gruppeneinstellungen.
 - Jede Automatik (Punkte, Stempelkarte, Taschentuch, Krone, Faktor, Ausschluss) zeigt ein kleines „§“, das zum Paragraphen springt.
@@ -401,7 +440,7 @@ sneeze(id, case_no, day, user_id, reporter_id, weight 1|2, created_at,   -- 2 = 
        reporter_office_id NULL, reporter_home BOOL,
        witness_id NULL, witness_office_id NULL, witness_home BOOL NULL,
        witness_kind ENUM(SAME_OFFICE, NEIGHBOR, VIDEO) NULL, witnessed_at NULL,
-       status ENUM(ACTIVE, UNDONE, STRUCK, EXPIRED))
+       status ENUM(ACTIVE, UNDONE, STRUCK, EXPIRED, WITHDRAWN))   -- WITHDRAWN seit V004
 stamp_redemption(id, user_id, day, created_at)              -- eingelöste Stempelkarte (§3.4.2)
 request(id, case_no, kind ENUM(OBJECTION, TISSUE, SABOTAGE, FRAUD, RULE),
         created_by, created_at, day NULL, deadline,
@@ -592,6 +631,16 @@ Bewusst nicht enthalten: Nies-Erkennung per Mikrofon, Video-Upload, Chat, mehrer
 - Schrift Barlow lokal eingebunden (OFL), Symbole als eigene SVGs statt Emojis.
 - Stufen 2 und 3 umgesetzt: Anträge und Abstimmungen, Abzeichen, Amtsblatt, Regelanträge mit Fassungen, Unterschrift unter neue Hauptfassungen, Ruhmeshalle, Nieser des Jahres mit Urkunde.
 - Anträge werden in den Akten gestellt, nicht über die Schilder auf Heute (die bleiben allein fürs Melden).
+
+**14.12.2026, 5. Runde (Personal und Ausweis)**
+
+- Profile anderer Mitstreiter als Akte mit Ausweis, Gültigkeit, Vereidigung und Statistik, erreichbar über ein Personalverzeichnis und Links auf allen Namen. Der Geburtstag bleibt privat.
+- Gültigkeit des Ausweises: bis zur nächsten Hauptfassung, danach „ABGELAUFEN“ bis zur neuen Unterschrift.
+- Eine unbestätigte Selbstmeldung lässt sich bis Mitternacht zurückziehen, sie bleibt als „zurückgezogen“ im Protokoll. Dafür Migration V004 (neuer Status im CHECK-Constraint).
+- Kein Bestätigungsdialog beim Melden für andere: das schnelle Tippen bleibt der Kern, gegen Absicht hilft der Einspruch. Stattdessen Rückgängig 30 statt 10 Sekunden und der Name groß im Toast.
+- Gesundheits-Ausweis im Scheckkartenformat nach Mockup, als PNG und als Druckseite. Erkennbar als Ausweis, erkennbar als Spaß.
+- Dienstgrade nach gültigen Niesern seit der Vereidigung, Ehrentitel „Schnupfkanzler“ für die Amtsleitung.
+- Dienstjubiläum und Beförderungen im Amtsblatt, Bescheide zu jedem Urteil.
 
 ## Anhang B: Texte (Beispiele, erweiterbar)
 

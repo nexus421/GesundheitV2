@@ -50,7 +50,7 @@ p { margin: 8px 0; }
 .i-heute { --i: url(icons/heute.svg); } .i-akten { --i: url(icons/akten.svg); } .i-ruhm { --i: url(icons/ruhm.svg); }
 .i-blatt { --i: url(icons/blatt.svg); } .i-para { --i: url(icons/para.svg); } .i-pfeil { --i: url(icons/pfeil.svg); }
 .i-katze { --i: url(icons/katze.svg); } .i-torte { --i: url(icons/torte.svg); } .i-uhr { --i: url(icons/uhr.svg); }
-.i-schloss { --i: url(icons/schloss.svg); } .i-drucker { --i: url(icons/drucker.svg); } .i-laden { --i: url(icons/laden.svg); }
+.i-schloss { --i: url(icons/schloss.svg); } .i-ausweis { --i: url(icons/ausweis.svg); } .i-drucker { --i: url(icons/drucker.svg); } .i-laden { --i: url(icons/laden.svg); }
 .i-plus { --i: url(icons/plus.svg); } .i-ok { --i: url(icons/ok.svg); } .i-nein { --i: url(icons/nein.svg); }
 
 /* ---------- Kopfleiste und Navigation ---------- */
@@ -192,7 +192,10 @@ details.antrag[open] > summary { margin-bottom: 8px; }
 .schild.fuehrt { grid-column: span 2; border-width: 4px; box-shadow: 0 0 0 3px var(--gelb); text-align: left; }
 .schild.fuehrt.ich { box-shadow: 0 0 0 3px #FFFFFF; }
 .schild.fuehrt .schild-kopf { flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px 10px; }
-.schild.fuehrt .name { flex: 1; font-size: 34px; }
+.schild.fuehrt .name { font-size: 34px; }
+.name-block { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.schild.fuehrt .name-block { flex: 1; align-items: flex-start; }
+.dienstgrad { font: 600 12px/1.1 'Barlow', system-ui, sans-serif; opacity: 0.75; text-align: center; }
 .schild.fuehrt .punkte { font-size: 64px; }
 .schild.fuehrt .balken { height: 6px; }
 .schild.fuehrt .schild-fuss { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 8px 16px 12px; }
@@ -313,6 +316,48 @@ canvas.unterschrift { width: 100%; height: auto; aspect-ratio: 600 / 220; backgr
 .ausweis-karte .siegel { background: var(--papier); border-radius: 50%; }
 .siegel.klein { display: block; margin: 10px auto; }
 
+/* Gesundheits-Ausweis (SVG) und Personalakte */
+.ausweis-bilder { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 1100px) { .ausweis-bilder { grid-template-columns: 1fr 1fr; } }
+.ausweis-bild { display: block; width: 100%; max-width: 640px; height: auto; border-radius: 4% / 6.3%; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.ausweis .ausweis-bild { margin: 10px auto 14px; }
+.ausweis-tafel .aktionen { margin-top: 14px; }
+.akte-daten { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 8px; }
+.akte-daten dt { color: var(--leise); font-size: 0.9rem; }
+.akte-daten dd { margin: 0; }
+.laufbahn-balken { width: 100%; height: 12px; accent-color: var(--gelb); }
+.laufbahn { list-style: none; margin: 0; padding: 0; }
+.laufbahn li { display: flex; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--linie); }
+.laufbahn li:last-child { border-bottom: 0; }
+.laufbahn .zahl { font: 700 17px var(--schmal); color: var(--gelb); min-width: 60px; }
+.verzeichnis { list-style: none; margin: 0; padding: 0; }
+.verzeichnis-eintrag { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--linie); color: var(--text); text-decoration: none; }
+.verzeichnis li:last-child .verzeichnis-eintrag { border-bottom: 0; }
+.verzeichnis-eintrag:hover, .verzeichnis-eintrag:focus-visible { background: var(--tafel-hell); }
+.verzeichnis-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.verzeichnis-text strong { font: 800 21px/1.1 var(--schmal); text-transform: uppercase; }
+.verzeichnis-zahl { font: 800 26px var(--schmal); color: var(--gelb); }
+.person-link { color: inherit; text-decoration-color: var(--gelb); text-underline-offset: 3px; }
+.person-link:hover { color: var(--gelb); }
+.toast .person-link, .urkunde .person-link { text-decoration-color: currentColor; }
+.toast-name { font: 800 22px/1.1 var(--schmal); text-transform: uppercase; }
+.ausweis-druck { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; margin: 16px auto; width: fit-content; outline: 1px dashed var(--leise); outline-offset: 3mm; }
+.ausweis-druckbild { width: 85.6mm; height: 54mm; display: block; }
+
+/* Bescheid */
+.urkunde.bescheid { text-align: left; max-width: 760px; }
+.bescheid-kopf { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 2px solid var(--schwarz); padding-bottom: 10px; }
+.bescheid-kopf p, .bescheid-az p { margin: 2px 0; }
+.bescheid-az { text-align: right; font-weight: 600; }
+.bescheid-titel { font: 800 40px/1 var(--schmal); text-transform: uppercase; letter-spacing: 0.08em; margin: 18px 0 6px; color: var(--schwarz); }
+.bescheid-betreff { font-weight: 600; }
+.bescheid-tenor { font-size: 19px; font-weight: 700; }
+.bescheid-tenor .stempel { color: #1E6B2E; border-color: #1E6B2E; }
+.bescheid-tenor .stempel.abgelehnt { color: var(--rot); border-color: var(--rot); }
+.bescheid-abschnitt { font: 800 19px var(--schmal); color: var(--schwarz); margin: 18px 0 4px; }
+.bescheid .regeltext { background: #F3F1E6; }
+.bescheid .urkunde-fuss { margin-top: 22px; }
+
 /* ---------- Verwaltung ---------- */
 .konten { list-style: none; padding: 0; }
 .konten > li { border-bottom: 1px solid var(--linie); padding: 12px 0; }
@@ -372,6 +417,8 @@ th { font: 700 15px var(--schmal); text-transform: uppercase; color: var(--leise
   .kopf, .reiter, .nicht-drucken, .meldungen, #dialog { display: none !important; }
   .inhalt { padding: 0; max-width: none; }
   .urkunde { border: 6px double #000; margin: 0; box-shadow: none; }
+  .ausweis-druck { outline: 0.3mm dashed #555; outline-offset: 2mm; margin: 8mm auto; }
+  .ausweis-druckbild { width: 85.6mm; height: 54mm; }
 }
 
 @media (min-width: 700px) {

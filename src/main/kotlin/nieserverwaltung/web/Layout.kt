@@ -206,6 +206,29 @@ fun FlowContent.avatar(u: User, size: Int) {
     }
 }
 
+/**
+ * Name als Link auf die Akte der Person (SPEC 8). Gelöschte oder nie vereidigte Accounts haben keine Akte, dort
+ * steht nur der Name.
+ */
+fun FlowOrPhrasingContent.personLink(u: User?, strong: Boolean = false) {
+    if (u == null) {
+        +"?"
+        return
+    }
+    val hasRecord = u.isSworn && u.status != nieserverwaltung.UserStatus.DELETED
+    when {
+        hasRecord && strong -> a("/akte/${u.id}", classes = "person-link") { strong { +u.name } }
+        hasRecord -> a("/akte/${u.id}", classes = "person-link") { +u.name }
+        strong -> strong { +u.name }
+        else -> +u.name
+    }
+}
+
+/** Mehrere Personen als Links, getrennt durch [sep]. */
+fun FlowOrPhrasingContent.personLinks(users: List<User>, sep: String = ", ") {
+    users.forEachIndexed { i, u -> if (i > 0) +sep; personLink(u) }
+}
+
 fun FlowContent.csrf(s: SessionInfo) = hiddenInput(name = "_csrf") { value = s.csrf }
 
 /** Kleiner Verweis auf einen Paragraphen des Regelwerks. */

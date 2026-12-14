@@ -28,6 +28,7 @@ import nieserverwaltung.domain.WitnessKind
 import nieserverwaltung.service.ConfirmOutcome
 import nieserverwaltung.service.ReportOutcome
 import nieserverwaltung.service.SessionInfo
+import nieserverwaltung.service.SneezeService
 import nieserverwaltung.service.Tile
 import nieserverwaltung.service.TodayView
 import java.time.format.DateTimeFormatter
@@ -114,13 +115,13 @@ fun Route.todayRoutes(app: App) {
                     )
                 })
                 is ReportOutcome.Booked -> action(true, toast = {
-                    toastBox(autohide = 10_000) {
+                    toastBox(autohide = SneezeService.UNDO_SHOWN.toMillis().toInt()) {
                         stamp("VERBUCHT")
-                        p {
+                        p("toast-name") {
+                            +(if (r.weight == 2) "Doppelnieser von " else "Nieser von ")
                             strong { +r.sneezer.name }
-                            +(if (r.weight == 2) ": Doppelnieser. " else ": Nieser. ")
-                            +SAYINGS.random().replace("{nr}", r.caseNo)
                         }
+                        p { +SAYINGS.random().replace("{nr}", r.caseNo) }
                         if (r.weight == 2) p("klein") { +"Zählt als ein Nieser und gibt einen Stempel, sobald er bezeugt ist (§3.4.1)." }
                         if (r.unconfirmed) p("klein") { +"Wartet auf einen Zeugen (§3.3). Ohne Zeugen verfällt er um Mitternacht." }
                         button(type = ButtonType.button, classes = "knopf leise") {
@@ -145,6 +146,18 @@ fun Route.todayRoutes(app: App) {
         try {
             app.sneezes.undo(s.user, id)
             action(true, toast = { toastBox { stamp("STORNIERT"); p { +"Der Vorgang wurde ersatzlos gestrichen." } } })
+        } catch (e: UserError) {
+            errorToast(e.message)
+        }
+    }
+
+    post("/nieser/{id}/zurueckziehen") {
+        val s = require(app, Stage.PLAYER) ?: return@post
+        form(s) ?: return@post
+        val id = call.parameters["id"]?.toIntOrNull() ?: return@post errorToast("Unbekannter Vorgang.")
+        try {
+            val nr = app.sneezes.withdraw(s.user, id)
+            action(true, toast = { toastBox { stamp("ZURÜCKGEZOGEN"); p { +"Vorgang $nr wurde zurückgezogen und zählt nicht. Er bleibt im Protokoll vermerkt." } } })
         } catch (e: UserError) {
             errorToast(e.message)
         }
@@ -266,6 +279,14 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
                 div("wartet eigen") {
                     icon("uhr")
                     span("wartet-text") { +"Ihr Nieser ${pend.caseNo} von ${TIME.format(pend.createdAt.atZone(zone))} (${pend.place}) wartet auf einen Zeugen." }
+                    button(type = ButtonType.button, classes = "knopf leise") {
+                        attributes["hx-confirm"] = "Nieser ${pend.caseNo} zurückziehen? Er zählt dann nicht und bleibt als zurückgezogen im Protokoll."
+                        attributes.hx {
+                            post = "/nieser/${pend.id}/zurueckziehen"
+                            target = "#dialog"
+                        }
+                        +"Zurückziehen"
+                    }
                 }
             }
             // Offene Abstimmungen
@@ -304,7 +325,7 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
                         div("gestern") {
                             img(src = "/schild/tag.svg", alt = "Nieser des Tages", classes = "schild-klein") { width = "120" }
                             div {
-                                crowned.forEach { strong("gross") { +it.user.name }; +" " }
+                                crowned.forEach { strong("gross") { personLink(it.user) }; +" " }
                                 p("klein") { +"Nieser des Tages ${if (view.crownDay == yesterday) "von gestern" else "vom " + view.crownDay}" ; +" "; para("8.1") }
                             }
                         }
@@ -321,7 +342,7 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
                             li {
                                 span("zeit") { +TIME.format(e.time.atZone(zone)) }
                                 span("was") {
-                                    strong { +e.sneezer }
+                                    personLink(e.sneezerUser, strong = true)
                                     if (e.weight == 2) +" (2×)"
                                     +when {
                                         e.witness == null -> ", gemeldet von ${e.reporter}"
@@ -332,9 +353,7 @@ fun FlowContent.todayContent(app: App, s: SessionInfo, view: TodayView) {
                                 val (label, css) = when {
                                     e.status == SneezeStatus.ACTIVE && e.witness == null -> "offen" to "status offen"
                                     e.status == SneezeStatus.ACTIVE -> "gültig" to "status gueltig"
-                                    e.status == SneezeStatus.EXPIRED -> "verfallen" to "status aus"
-                                    e.status == SneezeStatus.STRUCK -> "gestrichen" to "status aus"
-                                    else -> "storniert" to "status aus"
+                                    else -> e.status.label to "status aus"
                                 }
                                 span(css) { +label }
                             }
@@ -357,12 +376,15 @@ private fun FlowContent.tile(t: Tile, s: SessionInfo, leader: Boolean) {
     }
     button(type = ButtonType.button, classes = css) {
         attributes["data-melden"] = "/nieser/${u.id}"
-        attributes["aria-label"] = "Nieser von ${u.name} melden, ${t.score.points} Punkte"
+        attributes["aria-label"] = "Nieser von ${u.name} melden, ${t.rank}, ${t.score.points} Punkte"
         if (t.excluded) attributes["disabled"] = ""
         if (t.crown) img(src = "/schild/tag.svg", alt = "Nieser des Tages", classes = "krone") { width = "64" }
         span("schild-kopf") {
             avatar(u, if (leader) 56 else 44)
-            span("name") { +u.name }
+            span("name-block") {
+                span("name") { +u.name }
+                span("dienstgrad") { +t.rank }
+            }
             if (leader) span("punkte") { +t.score.points.toString(); if (t.score.factor > 1) span("faktor") { +" ×${t.score.factor}" } }
         }
         span("balken") {}

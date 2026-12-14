@@ -44,6 +44,7 @@ class App(val dataDir: Path, val clock: Clock, val stampCard: Int = Regelwerk30.
     val rules = RuleBook(this)
     val requests = nieserverwaltung.service.RequestService(this)
     val hall = nieserverwaltung.service.HallService(this)
+    val personnel = nieserverwaltung.service.Personnel(this)
 
     /** Erster Start: Gruppe, Regelwerk, Admin. Liefert das Initialpasswort, falls der Admin neu angelegt wurde. */
     fun bootstrap(): String? {

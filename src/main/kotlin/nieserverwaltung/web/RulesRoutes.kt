@@ -42,6 +42,7 @@ fun Route.rulesRoutes(app: App) {
         val shown = call.request.queryParameters["fassung"]?.let { v -> versions.firstOrNull { it.version == v } } ?: versions.first()
         val isCurrent = shown.id == versions.first().id
         val signatures = app.rules.signatures()
+        val people = app.accounts.all().associateBy { it.id }
         call.html {
             page(app, "Regelwerk", s, Tab.REGELN) {
                 pageTitle("Regelwerk ${shown.version}", if (isCurrent) "Aktuelle Fassung" else "Frühere Fassung")
@@ -81,7 +82,7 @@ fun Route.rulesRoutes(app: App) {
                                 tbody {
                                     signatures.forEach { e ->
                                         tr {
-                                            td { +e.name; span("klein block") { +DATE_DE.format(Instant.ofEpochMilli(e.signedAt).atZone(app.zone())) } }
+                                            td { people[e.userId]?.let { personLink(it) } ?: +e.name; span("klein block") { +DATE_DE.format(Instant.ofEpochMilli(e.signedAt).atZone(app.zone())) } }
                                             td { +e.version }
                                             td {
                                                 if (e.hasImage) img(src = "/unterschrift/${e.userId}", alt = "Unterschrift ${e.name}", classes = "unterschrift-bild") { height = "36" }

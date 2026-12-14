@@ -16,12 +16,12 @@ Ein einziges Kotlin-JAR, eine SQLite-Datei, nichts vorab zu konfigurieren.
 | Heute | Zeuge bestätigt | Verbucht |
 |---|---|---|
 | ![Heute](docs/images/heute.jpg) | ![Zeugen-Dialog](docs/images/zeuge.jpg) | ![Verbucht](docs/images/verbucht.jpg) |
-| **Akten** | **Ruhmeshalle** | **Dienstausweis** |
-| ![Akten](docs/images/akten.jpg) | ![Ruhmeshalle](docs/images/ruhmeshalle.jpg) | ![Dienstausweis](docs/images/ausweis.jpg) |
+| **Akten** | **Ruhmeshalle** | **Gesundheits-Ausweis** |
+| ![Akten](docs/images/akten.jpg) | ![Ruhmeshalle](docs/images/ruhmeshalle.jpg) | ![Gesundheits-Ausweis](docs/images/ausweis.jpg) |
 
 ## Funktionen
 
-- Ein Tap pro Nieser, lange drücken für den Doppelnieser (zählt einfach, gibt einen Stempel, volle Stempelkarten bringen einen Nieser extra), zehn Sekunden zum Rückgängigmachen
+- Ein Tap pro Nieser, lange drücken für den Doppelnieser (zählt einfach, gibt einen Stempel, volle Stempelkarten bringen einen Nieser extra), 30 Sekunden zum Rückgängigmachen, eigene unbestätigte Nieser lassen sich zurückziehen
 - Zeugen nach Arbeitsort: selbes Büro sofort, Nachbarbüro oder Video mit einer Aussage, eigene Nieser wartet auf ein
   „Gesundheit!“ der anderen
 - Standorte und Büros, Home-Office, Arbeitsort mit einem Tap umschalten
@@ -34,7 +34,10 @@ Ein einziges Kotlin-JAR, eine SQLite-Datei, nichts vorab zu konfigurieren.
 - Nieser des Jahres, sobald er rechnerisch feststeht, mit Urkunde zum Drucken und als SVG oder PNG
 - Neue Regeln per Antrag: einstimmig, die Ja-Stimme ist die Unterschrift, angehängt als eigener Paragraph ab §14
 - Pflicht-Vereidigung beim ersten Login: Antrag, Regelwerk als Karten, zwei Kontrollfragen (wer falsch liegt, bekommt einen Vermerk auf den Ausweis), Unterschrift, Schwur-Knopf
-- Dienstausweis mit Ausweisnummer und Dienstsiegel, Nasen-Avatare oder eigenes Foto
+- Gesundheits-Ausweis im Scheckkartenformat mit Vorder- und Rückseite, zum Drucken oder als PNG, Nasen-Avatare oder eigenes Foto
+- Personalverzeichnis und Akte jeder Person mit Dienstgrad (vom Niesanwärter zum Ministerialniesdirigenten, die
+  Amtsleitung ist Schnupfkanzler), Statistik und Ausweis
+- Bescheide zu jedem Urteil, Beförderungen und Dienstjubiläen im Amtsblatt
 - Live-Aktualisierung bei allen offenen Geräten (Server-Sent Events), installierbar als App
 - Verwaltung für die Amtsleitung: Accounts, Standorte, Büros, Gruppe, ohne Sonderrechte beim Spielen
 - Grundschutz: Argon2id, Login-Bremse, CSRF- und Origin-Prüfung, strenge Content Security Policy

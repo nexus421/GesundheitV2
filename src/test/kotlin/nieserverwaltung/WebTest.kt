@@ -201,6 +201,114 @@ class WebTest {
         assertTrue(!body.contains("{{"))
         assertTrue(r.headers["Content-Security-Policy"]!!.startsWith("default-src 'none'"))
     }
+
+    // ---------- Personalverzeichnis, Akte, Ausweis, Bescheid, Zurückziehen ----------
+
+    private suspend fun ApplicationTestBuilder.getAs(cookie: String?, path: String, etag: String? = null) =
+        createClient { followRedirects = false }.get(path) {
+            cookie?.let { header(HttpHeaders.Cookie, it) }
+            etag?.let { header(HttpHeaders.IfNoneMatch, it) }
+        }
+
+    @Test fun `Personalverzeichnis und Akte, geloeschte Accounts haben keine Akte`() = testApplication {
+        setup()
+        val (cookie, _) = loginKim()
+        val dir = getAs(cookie, "/personal").bodyAsText()
+        assertTrue(dir.contains("/akte/${f.kim.id}") && dir.contains("/akte/${f.lou.id}"))
+        assertTrue(dir.contains("Schnupfkanzler"))
+        assertTrue(dir.contains("Laufbahnordnung"))
+        val akte = getAs(cookie, "/akte/${f.lou.id}")
+        assertEquals(HttpStatusCode.OK, akte.status)
+        val html = akte.bodyAsText()
+        assertTrue(html.contains("Personalakte") && html.contains("Niesanwärter") && html.contains("NV-0003"))
+        assertTrue(html.contains("/akte/${f.lou.id}/ausweis-vorne.svg") && html.contains("/akte/${f.lou.id}/druck"))
+        assertEquals(HttpStatusCode.NotFound, getAs(cookie, "/akte/999").status)
+        f.app.accounts.delete(f.lou.id)
+        assertEquals(HttpStatusCode.NotFound, getAs(cookie, "/akte/${f.lou.id}").status)
+        assertEquals(HttpStatusCode.NotFound, getAs(cookie, "/akte/${f.lou.id}/ausweis-vorne.svg").status)
+        assertFalse(getAs(cookie, "/personal").bodyAsText().contains("/akte/${f.lou.id}"))
+        assertEquals(HttpStatusCode.Found, getAs(null, "/akte/${f.kim.id}").status)
+    }
+
+    @Test fun `Ausweis als SVG mit eigener CSP, ETag und gueltigem XML`() = testApplication {
+        setup()
+        val (cookie, _) = loginKim()
+        val r = getAs(cookie, "/akte/${f.admin.id}/ausweis-vorne.svg")
+        assertEquals(HttpStatusCode.OK, r.status)
+        assertTrue(r.headers[HttpHeaders.ContentType]!!.startsWith("image/svg+xml"))
+        assertEquals("default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:", r.headers["Content-Security-Policy"])
+        val svg = r.bodyAsText()
+        assertTrue(svg.contains("SCHNUPFKANZLER") && svg.contains("NV-0001") && svg.contains("data:image/png;base64,"))
+        javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(svg.byteInputStream())
+        val etag = r.headers[HttpHeaders.ETag]!!
+        assertEquals(HttpStatusCode.NotModified, getAs(cookie, "/akte/${f.admin.id}/ausweis-vorne.svg", etag).status)
+        val back = getAs(cookie, "/akte/${f.admin.id}/ausweis-rueck.svg").bodyAsText()
+        assertTrue(back.contains("TASCHENTUCH") && back.contains("AMTSLEITUNG"))
+        javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(back.byteInputStream())
+        val dl = getAs(cookie, "/akte/${f.admin.id}/ausweis-rueck.svg?download=1")
+        assertTrue(dl.headers[HttpHeaders.ContentDisposition]!!.contains("gesundheits-ausweis-nv-0001-rueckseite.svg"))
+        assertEquals(HttpStatusCode.NotFound, getAs(cookie, "/akte/${f.admin.id}/ausweis-innen.svg").status)
+        assertEquals(HttpStatusCode.Forbidden, getAs(null, "/akte/${f.admin.id}/ausweis-vorne.svg").status)
+        val print = getAs(cookie, "/akte/${f.admin.id}/druck").bodyAsText()
+        assertTrue(print.contains("ausweis-druckbild") && print.contains("data-drucken"))
+    }
+
+    @Test fun `eigener Ausweis mit Druck und PNG, Kachel mit Dienstgrad`() = testApplication {
+        setup()
+        val (cookie, _) = loginKim()
+        val html = getAs(cookie, "/ausweis").bodyAsText()
+        assertTrue(html.contains("Vorderseite als PNG") && html.contains("/akte/${f.kim.id}/druck") && html.contains("Meine Akte"))
+        assertTrue(html.contains("data-breite=\"1712\""))
+        assertTrue(html.contains("Anzeigename"))
+        assertTrue(getAs(cookie, "/heute").bodyAsText().contains("class=\"dienstgrad\">Niesanwärter"))
+        assertTrue(getAs(cookie, "/ruhmeshalle").bodyAsText().contains("href=\"/personal\""))
+    }
+
+    @Test fun `Selbstmeldung per Knopf zurueckziehen, nur mit CSRF`() = testApplication {
+        setup()
+        val (cookie, csrf) = loginKim()
+        val own = f.app.sneezes.report(f.kim, f.kim.id, 1, null) as nieserverwaltung.service.ReportOutcome.Booked
+        assertTrue(getAs(cookie, "/heute").bodyAsText().contains("/nieser/${own.sneezeId}/zurueckziehen"))
+        val client = createClient { followRedirects = false }
+        val ohne = client.post("/nieser/${own.sneezeId}/zurueckziehen") {
+            header(HttpHeaders.Cookie, cookie)
+            header(HttpHeaders.Origin, "http://localhost")
+        }
+        assertEquals(HttpStatusCode.Forbidden, ohne.status)
+        val mit = client.post("/nieser/${own.sneezeId}/zurueckziehen") {
+            header(HttpHeaders.Cookie, cookie)
+            header(HttpHeaders.Origin, "http://localhost")
+            header("X-CSRF-Token", csrf)
+            header("HX-Request", "true")
+        }
+        assertTrue(mit.bodyAsText().contains("ZURÜCKGEZOGEN"))
+        assertEquals("heute-geaendert", mit.headers["HX-Trigger"])
+        val heute = getAs(cookie, "/heute").bodyAsText()
+        assertTrue(heute.contains("zurückgezogen"))
+        assertFalse(heute.contains("/nieser/${own.sneezeId}/zurueckziehen"))
+        val again = client.post("/nieser/${own.sneezeId}/zurueckziehen") {
+            header(HttpHeaders.Cookie, cookie)
+            header(HttpHeaders.Origin, "http://localhost")
+            header("X-CSRF-Token", csrf)
+            header("HX-Request", "true")
+        }
+        assertTrue(again.bodyAsText().contains("nicht mehr aktiv"))
+    }
+
+    @Test fun `Bescheid nur zu entschiedenen Antraegen`() = testApplication {
+        setup()
+        val (cookie, _) = loginKim()
+        val s = f.app.sneezes.report(f.admin, f.kim.id, 1, null) as nieserverwaltung.service.ReportOutcome.Booked
+        val r = f.app.requests.create(f.lou, nieserverwaltung.domain.RequestKind.OBJECTION, sneezeId = s.sneezeId, reason = "Das war ein Husten.")
+        assertEquals(HttpStatusCode.NotFound, getAs(cookie, "/bescheid/${r.id}").status)
+        f.app.requests.vote(f.lou, r.id, true)
+        f.app.requests.vote(f.admin, r.id, true)
+        val html = getAs(cookie, "/bescheid/${r.id}").bodyAsText()
+        assertTrue(html.contains("Bescheid") && html.contains("STATTGEGEBEN") && html.contains("wird gestrichen"))
+        assertTrue(html.contains("Rechtsbehelfsbelehrung") && html.contains("Das war ein Husten."))
+        assertTrue(getAs(cookie, "/akten").bodyAsText().contains("/bescheid/${r.id}"))
+        assertEquals(HttpStatusCode.NotFound, getAs(cookie, "/bescheid/4711").status)
+    }
 }
 
 class ImagesTest {

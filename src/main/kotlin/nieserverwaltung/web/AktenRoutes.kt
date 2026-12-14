@@ -14,7 +14,9 @@ import kotlinx.html.button
 import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.form
+import kotlinx.html.h1
 import kotlinx.html.h2
+import kotlinx.html.img
 import kotlinx.html.h3
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
@@ -39,6 +41,8 @@ import nieserverwaltung.domain.RequestKind
 import nieserverwaltung.domain.SneezeStatus
 import nieserverwaltung.service.RequestView
 import nieserverwaltung.service.SessionInfo
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.response.respond
 
 /** Akten: Anträge stellen, abstimmen, Urteile, Protokoll (SPEC 6, 8). */
 fun Route.aktenRoutes(app: App) {
@@ -85,6 +89,13 @@ fun Route.aktenRoutes(app: App) {
             val open = if (kind == RequestKind.OBJECTION) "einspruch-${p["nieser"]}" else FORM_IDS[kind]
             call.html { aktenPage(app, s, FormState(open, e.message ?: "Fehler", p)) }
         }
+    }
+
+    get("/bescheid/{id}") {
+        val s = require(app, Stage.PLAYER) ?: return@get
+        val r = call.parameters["id"]?.toIntOrNull()?.let { app.requests.byId(it) }
+            ?.takeIf { it.status != Decision.OPEN } ?: return@get call.respond(HttpStatusCode.NotFound)
+        call.html { noticePage(app, s, r) }
     }
 
     post("/akten/{id}/stimme") {
@@ -344,6 +355,7 @@ private fun FlowContent.verdictSection(app: App) {
                         +(if (stimmen.isNotEmpty()) stimmen else "Keine Stimmen")
                         if (r.kind == RequestKind.OBJECTION && r.status == Decision.REJECTED) +" · Der Nieser zählt (§13.3)."
                     }
+                    a("/bescheid/${r.id}", classes = "mehr") { icon("akten"); +" Bescheid ansehen" }
                     if (r.isClose && r.kind != RequestKind.RULE) {
                         a("/akten?neu=regel&regel=Klarstellung+zu+${r.caseNo}#neu-regel", classes = "mehr") { +"Knappes Urteil. Daraus eine Regel machen?" }
                     }
@@ -493,13 +505,13 @@ private fun FlowContent.protocolSection(app: App, s: SessionInfo, state: FormSta
                 li {
                     span("zeit") { +TIME.format(e.time.atZone(zone)) }
                     span("was") {
-                        strong { +e.sneezer }
+                        personLink(e.sneezerUser, strong = true)
                         if (e.weight == 2) +" (2×)"
                         +" · ${e.caseNo} · gemeldet von ${e.reporter}"
                         e.witness?.let { w -> +(" · Zeuge $w" + (e.witnessKind?.let { k -> " (${k.short})" } ?: "")) }
                     }
                     when {
-                        e.status != SneezeStatus.ACTIVE -> span("status aus") { +(if (e.status == SneezeStatus.STRUCK) "gestrichen" else if (e.status == SneezeStatus.EXPIRED) "verfallen" else "storniert") }
+                        e.status != SneezeStatus.ACTIVE -> span("status aus") { +e.status.label }
                         e.id in openObjections -> span("status offen") { +"Einspruch läuft" }
                         else -> details("einspruch") {
                             val formId = "einspruch-${e.id}"
@@ -521,3 +533,74 @@ private fun FlowContent.protocolSection(app: App, s: SessionInfo, state: FormSta
         }
     }
 }
+
+private val NOTICE_DATE: java.time.format.DateTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("d. MMMM yyyy", java.util.Locale.GERMAN)
+
+/** Rechtsfolge eines entschiedenen Antrags in einem Satz (Bescheid, SPEC 6.2). */
+fun noticeConsequence(r: RequestView): String {
+    val target = r.target?.name ?: "?"
+    val accepted = r.status == Decision.ACCEPTED
+    return when (r.kind) {
+        RequestKind.OBJECTION -> r.sneeze.let { sn ->
+            val what = if (sn != null) "Der Nieser ${sn.caseNo} von ${sn.sneezer}" else "Der Nieser"
+            if (accepted) "$what wird gestrichen und zählt nicht (§4.3)." else "$what bleibt bestehen und zählt (§13.3)."
+        }
+        RequestKind.TISSUE -> if (accepted) "$target erhält für den ${r.day?.let(NOTICE_DATE::format) ?: "Tag"} den Taschentuch-Status. Die Nieser des Tages zählen zur Hälfte, abgerundet (§4.4)."
+            else "$target erhält keinen Taschentuch-Status."
+        RequestKind.SABOTAGE -> if (accepted) "${r.createdBy.name} erhält einen Punkt gutgeschrieben, $target wird ein Punkt abgezogen (§5.1)."
+            else "Die Anzeige bleibt folgenlos."
+        RequestKind.FRAUD -> if (accepted) "$target wird für ${r.exclusionDays ?: 1} ${if ((r.exclusionDays ?: 1) == 1) "Tag" else "Tage"} vom Niesbetrieb ausgeschlossen (§5.2)."
+            else "Die Anzeige bleibt folgenlos."
+        RequestKind.RULE -> if (accepted) "Die Regel „${r.ruleTitle ?: "?"}“ wird als neuer Paragraph in das Regelwerk aufgenommen (§9, §11.5)."
+            else "Das Regelwerk bleibt unverändert."
+    }
+}
+
+/** Bescheid zu einem entschiedenen Antrag, druckbar wie die Urkunde (SPEC 6.2, 8). */
+private fun kotlinx.html.HTML.noticePage(app: App, s: SessionInfo, r: RequestView) =
+    page(app, "Bescheid ${r.caseNo}", s, Tab.AKTEN) {
+        val zone = app.zone()
+        val t = r.tally
+        div("aktionen nicht-drucken") {
+            button(type = ButtonType.button, classes = "knopf haupt") { attributes["data-drucken"] = ""; icon("drucker"); +" Drucken" }
+            a("/akten#a${r.id}", classes = "knopf leise") { +"Zurück zu den Akten" }
+        }
+        article("urkunde bescheid") {
+            div("bescheid-kopf") {
+                div {
+                    p("urkunde-kopf") { +"Offizielle Nieserverwaltung · ${app.group().name}" }
+                    p("klein") { +"Kanzlei für Niesangelegenheiten" }
+                }
+                div("bescheid-az") {
+                    p { +"Aktenzeichen ${r.caseNo}" }
+                    r.closedAt?.let { p { +"Datum: ${NOTICE_DATE.format(it.atZone(zone))}" } }
+                }
+            }
+            p("bescheid-an") {
+                +"An: "; strong { personLink(r.createdBy) }
+                r.target?.takeIf { it.id != r.createdBy.id }?.let { +" · Betroffen: "; strong { personLink(it) } }
+            }
+            h1("bescheid-titel") { +"Bescheid" }
+            p("bescheid-betreff") { +"Betreff: ${r.kind.title}"; r.target?.let { +" (${it.name})" }; +", gestellt am ${NOTICE_DATE.format(r.createdAt.atZone(zone))}" }
+            p("bescheid-tenor") {
+                if (r.status == Decision.ACCEPTED) stamp("STATTGEGEBEN") else stamp("ABGELEHNT", "abgelehnt")
+                +" "
+                +(if (r.status == Decision.ACCEPTED) "Dem Antrag wird stattgegeben." else "Der Antrag wird abgelehnt.")
+            }
+            p { +noticeConsequence(r) }
+            h2("bescheid-abschnitt") { +"Gründe" }
+            p {
+                +"Abgestimmt haben ${t.cast} von ${r.voters.size} Stimmberechtigten: ${t.yes} Ja, ${t.no} Nein. "
+                +(if (r.kind.unanimous) "Erforderlich war die Zustimmung aller Stimmberechtigten (§13.4)."
+                    else "Erforderlich war eine Mehrheit bei mindestens ${nieserverwaltung.domain.Regelwerk30.MIN_STIMMEN} Stimmen (§13.3).")
+            }
+            r.ruleText?.let { p("akte-inhalt regeltext") { +it } }
+            p { +"Der Antrag wurde wie folgt begründet: „${r.reason}“" }
+            h2("bescheid-abschnitt") { +"Rechtsbehelfsbelehrung" }
+            p { +"Gegen diesen Bescheid ist kein Rechtsmittel gegeben. Wer die Regeln ändern möchte, stelle einen Regelantrag (§9). Gesundheit." }
+            div("urkunde-fuss") {
+                p("klein") { +"Dieser Bescheid wurde maschinell erstellt und ist ohne Unterschrift gültig." }
+                img(src = "/dienstsiegel.svg", alt = "Dienstsiegel", classes = "siegel") { width = "110"; height = "110" }
+            }
+        }
+    }

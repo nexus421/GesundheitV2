@@ -49,9 +49,13 @@ fun Route.hallRoutes(app: App) {
         val status = app.hall.yearStatus(year)
         val curiosities = app.hall.curiosities(year)
         val past = app.hall.pastYears()
+        val ranks = app.personnel.ranks()
         call.html {
             page(app, "Ruhmeshalle", s, Tab.RUHM) {
-                pageTitle("Ruhmeshalle", "Jahreswertung $year")
+                div("titel-zeile") {
+                    pageTitle("Ruhmeshalle", "Jahreswertung $year")
+                    a("/personal", classes = "knopf") { icon("ausweis"); +" Personalverzeichnis" }
+                }
                 if (years.size > 1) {
                     nav("jahre") {
                         attributes["aria-label"] = "Jahr wählen"
@@ -64,7 +68,7 @@ fun Route.hallRoutes(app: App) {
                             if (status.winners.isNotEmpty()) {
                                 img(src = "/urkunde/$year.svg", alt = "Gesundheit: Nieser des Jahres $year", classes = "schild-gross")
                                 p {
-                                    strong("gross") { +status.winners.joinToString(" und ") { it.name } }
+                                    strong("gross") { personLinks(status.winners, " und ") }
                                     +" ist Nieser des Jahres $year. "
                                     para("8.3")
                                 }
@@ -74,7 +78,11 @@ fun Route.hallRoutes(app: App) {
                                 val lead = ranking.firstOrNull()
                                 p {
                                     if (lead == null || lead.wins == 0) +"Noch kein Tagessieg in diesem Jahr."
-                                    else +"Steht noch nicht fest. Vorne: ${lead.user.name} mit ${lead.wins} ${if (lead.wins == 1) "Tagessieg" else "Tagessiegen"}. Die Verleihung ist möglich, sobald der Sieger garantiert feststeht. "
+                                    else {
+                                        +"Steht noch nicht fest. Vorne: "
+                                        personLink(lead.user)
+                                        +" mit ${lead.wins} ${if (lead.wins == 1) "Tagessieg" else "Tagessiegen"}. Die Verleihung ist möglich, sobald der Sieger garantiert feststeht. "
+                                    }
                                     para("8.3")
                                 }
                             }
@@ -90,7 +98,15 @@ fun Route.hallRoutes(app: App) {
                                         ranking.forEachIndexed { i, r ->
                                             tr {
                                                 td("platz") { +"${i + 1}." }
-                                                td { div("person") { avatar(r.user, 32); span { +r.user.name } } }
+                                                td {
+                                                    div("person") {
+                                                        avatar(r.user, 32)
+                                                        span {
+                                                            personLink(r.user)
+                                                            ranks[r.user.id]?.let { span("klein block") { +it.title } }
+                                                        }
+                                                    }
+                                                }
                                                 td("zahl") { +r.wins.toString() }
                                                 td("zahl") { +r.points.toString() }
                                                 td {
@@ -128,7 +144,7 @@ fun Route.hallRoutes(app: App) {
                                         a("/ruhmeshalle?jahr=${y.year}") { +y.year.toString() }
                                         +": "
                                         if (y.winners.isEmpty()) +"kein Sieger" else {
-                                            strong { +y.winners.joinToString(" und ") { it.name } }
+                                            strong { personLinks(y.winners, " und ") }
                                             +" · "
                                             a("/urkunde/${y.year}") { +"Urkunde" }
                                         }
@@ -235,13 +251,13 @@ private fun FlowContent.gazetteArticle(g: GazetteEntry) {
             div {
                 h3 { +"Nieser des Tages" }
                 if (g.winners.isEmpty()) p("klein") { +"Keiner (niemand über null Punkte)." }
-                else p { g.winners.forEachIndexed { i, (u, pts) -> if (i > 0) +", "; strong { +u.name }; +" ($pts Punkte)" } }
+                else p { g.winners.forEachIndexed { i, (u, pts) -> if (i > 0) +", "; personLink(u, strong = true); +" ($pts Punkte)" } }
                 p("klein") { +"Gültige Nieser insgesamt: ${g.total}" }
             }
             if (g.top.size > 1) {
                 div {
                     h3 { +"Top 3" }
-                    ol { g.top.forEach { (u, pts) -> li { +"${u.name}: $pts" } } }
+                    ol { g.top.forEach { (u, pts) -> li { personLink(u); +": $pts" } } }
                 }
             }
         }
@@ -251,18 +267,32 @@ private fun FlowContent.gazetteArticle(g: GazetteEntry) {
                 g.verdicts.forEach { r ->
                     li {
                         +"${r.caseNo} ${r.kind.title}"
-                        r.target?.let { +" (${it.name})" }
+                        r.target?.let { +" ("; personLink(it); +")" }
                         +": "
                         strong { +(if (r.status == Decision.ACCEPTED) "stattgegeben" else "abgelehnt") }
+                        +" · "
+                        a("/bescheid/${r.id}") { +"Bescheid" }
                     }
                 }
             }
         }
         if (g.badges.isNotEmpty()) {
             h3 { +"Neue Abzeichen" }
-            ul { g.badges.forEach { (u, b) -> li { +"${u.name}: $b" } } }
+            ul { g.badges.forEach { (u, b) -> li { personLink(u); +": $b" } } }
         }
-        if (g.newcomers.isNotEmpty()) p { +"Neuzugang vereidigt: ${g.newcomers.joinToString { it.name }}" }
+        if (g.promotions.isNotEmpty()) {
+            h3 { +"Beförderungen" }
+            ul { g.promotions.forEach { (u, rank) -> li { personLink(u); +" trägt jetzt den Dienstgrad $rank." } } }
+        }
+        if (g.jubilees.isNotEmpty()) {
+            h3 { +"Dienstjubiläum" }
+            ul {
+                g.jubilees.forEach { (u, years) ->
+                    li { personLink(u); +" ist seit $years ${if (years == 1) "Jahr" else "Jahren"} im Niesdienst. Das Amt gratuliert." }
+                }
+            }
+        }
+        if (g.newcomers.isNotEmpty()) p { +"Neuzugang vereidigt: "; personLinks(g.newcomers) }
         if (g.newVersions.isNotEmpty()) p { +"Neue Fassung des Regelwerks: ${g.newVersions.joinToString()}" }
     }
 }

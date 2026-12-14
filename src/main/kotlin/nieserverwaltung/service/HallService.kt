@@ -41,8 +41,12 @@ data class GazetteEntry(
     val badges: List<Pair<User, String>>,
     val newcomers: List<User>,
     val newVersions: List<String>,
+    /** Dienstjubiläen des Tages mit vollen Dienstjahren (SPEC 5.10). */
+    val jubilees: List<Pair<User, Int>> = emptyList(),
+    /** Beförderungen des Tages: Person und neuer Dienstgrad (SPEC 5.11). */
+    val promotions: List<Pair<User, String>> = emptyList(),
 ) {
-    val quiet get() = total == 0 && verdicts.isEmpty() && newcomers.isEmpty() && newVersions.isEmpty()
+    val quiet get() = total == 0 && verdicts.isEmpty() && newcomers.isEmpty() && newVersions.isEmpty() && jubilees.isEmpty() && promotions.isEmpty()
 }
 
 /** Ruhmeshalle (SPEC 8), Nieser des Jahres (5.9) und Amtsblatt (5.10). */
@@ -154,6 +158,9 @@ class HallService(private val app: App) {
                 newcomers = users.values.filter { u -> u.swornAt != null && u.swornAt in start until end }.sortedBy { it.swornAt },
                 newVersions = RuleVersions.selectAll().filter { it[RuleVersions.validFrom] in start until end && it[RuleVersions.minor] + it[RuleVersions.major] > 2 }
                     .map { it[RuleVersions.version] },
+                jubilees = app.personnel.jubileesOn(d),
+                promotions = app.personnel.promotionsOn(d).mapNotNull { (id, rank) -> users[id]?.let { it to rank.title } }
+                    .sortedBy { it.first.name.lowercase() },
             )
         }
     }

@@ -227,8 +227,12 @@ class ServiceTest {
         assertFailsWith<UserError> { app.sneezes.undo(f.kim, a.sneezeId) }
         app.sneezes.undo(f.admin, a.sneezeId)
         assertEquals(0, kimTile().card.stamps)
+        // 30 Sekunden Frist (SPEC 5.2), plus Luft für langsame Netze.
+        val b = app.sneezes.report(f.admin, f.kim.id, 1, null) as ReportOutcome.Booked
+        f.clock.advance(Duration.ofSeconds(29))
+        app.sneezes.undo(f.admin, b.sneezeId)
         val c = app.sneezes.report(f.admin, f.kim.id, 1, null) as ReportOutcome.Booked
-        f.clock.advance(Duration.ofSeconds(30))
+        f.clock.advance(Duration.ofSeconds(33))
         assertFailsWith<UserError> { app.sneezes.undo(f.admin, c.sneezeId) }
     }
 
@@ -321,6 +325,47 @@ class MigratorTest {
             assertFailsWith<IllegalStateException> {
                 Migrator.migrate(c, listOf("V001__a.sql" to "CREATE TABLE a (y INTEGER);"))
             }
+        }
+        Files.deleteIfExists(f)
+    }
+
+    @Test fun `V004 baut die Nieser-Tabelle um und behaelt alle Daten (Update von 0_2_0)`() {
+        val f = Files.createTempFile("nv-v004", ".db")
+        DriverManager.getConnection("jdbc:sqlite:$f").use { c ->
+            fun files(n: Int) = Migrator.FILES.take(n).map { it to javaClass.getResourceAsStream("/db/migration/$it")!!.readBytes().decodeToString() }
+            fun q(sql: String): List<List<String?>> = c.createStatement().use { st ->
+                st.executeQuery(sql).use { rs -> buildList { while (rs.next()) add((1..rs.metaData.columnCount).map { rs.getString(it) }) } }
+            }
+            fun x(sql: String) = c.createStatement().use { it.executeUpdate(sql) }
+            // Stand 0.2.0: V001 bis V003, mit Nieser, Einspruch und einem gelöschten Nieser (höhere ID).
+            Migrator.migrate(c, files(3))
+            c.autoCommit = true
+            x("INSERT INTO site VALUES (1, 'Hamburg', 0)")
+            x("INSERT INTO office VALUES (1, 1, 'Büro 1', 0)")
+            x("INSERT INTO app_user (id, username, password_hash, must_change_password, role, status, created_at) VALUES (1, 'a', 'x', 0, 'ADMIN', 'ACTIVE', 0)")
+            val cols = "case_year, case_seq, day, user_id, reporter_id, weight, created_at, sneezer_office_id, sneezer_home, reporter_office_id, reporter_home, witness_id, witness_kind, status"
+            x("INSERT INTO sneeze (id, $cols) VALUES (1, 2026, 1, '2026-12-01', 1, 1, 2, 5, 1, 0, 1, 0, NULL, NULL, 'EXPIRED')")
+            x("INSERT INTO sneeze (id, $cols) VALUES (2, 2026, 2, '2026-12-01', 1, 1, 1, 6, NULL, 1, NULL, 1, 1, 'VIDEO', 'STRUCK')")
+            x("INSERT INTO sneeze (id, $cols) VALUES (3, 2026, 3, '2026-12-02', 1, 1, 1, 7, 1, 0, 1, 0, NULL, NULL, 'ACTIVE')")
+            x("DELETE FROM sneeze WHERE id = 3")
+            x("INSERT INTO request (id, case_year, case_seq, kind, created_by, created_at, deadline, target_sneeze_id, reason, status) VALUES (1, 2026, 1, 'OBJECTION', 1, 0, 0, 2, 'Husten', 'ACCEPTED')")
+            val before = q("SELECT * FROM sneeze ORDER BY id")
+            assertFailsWith<java.sql.SQLException> { x("UPDATE sneeze SET status = 'WITHDRAWN' WHERE id = 1") }
+
+            Migrator.migrate(c, files(4))
+            c.autoCommit = true
+            assertEquals(before, q("SELECT * FROM sneeze ORDER BY id"))
+            assertEquals(listOf(listOf("3")), q("SELECT seq FROM sqlite_sequence WHERE name = 'sneeze'"))
+            assertTrue(q("SELECT name FROM sqlite_master WHERE name = 'sneeze_neu'").isEmpty())
+            assertEquals(listOf(listOf("sneeze_day")), q("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'sneeze' AND name NOT LIKE 'sqlite_%'"))
+            assertTrue(q("PRAGMA foreign_key_check").isEmpty())
+            assertEquals(listOf(listOf("ok")), q("PRAGMA integrity_check"))
+            x("UPDATE sneeze SET status = 'WITHDRAWN' WHERE id = 1")
+            assertFailsWith<java.sql.SQLException> { x("UPDATE sneeze SET status = 'QUATSCH' WHERE id = 1") }
+            x("PRAGMA foreign_keys = ON")
+            assertFailsWith<java.sql.SQLException> { x("DELETE FROM sneeze WHERE id = 2") } // Einspruch verweist weiter darauf
+            x("INSERT INTO sneeze ($cols) VALUES (2026, 4, '2026-12-03', 1, 1, 1, 8, 1, 0, 1, 0, NULL, NULL, 'ACTIVE')")
+            assertEquals(listOf(listOf("4")), q("SELECT max(id) FROM sneeze"))
         }
         Files.deleteIfExists(f)
     }

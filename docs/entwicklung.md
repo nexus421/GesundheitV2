@@ -88,8 +88,13 @@ htmx und Comic Neue liegen unter `src/main/resources/static/vendor`, Herkunft un
 ## Datenbank
 
 SQLite mit Exposed. Das Schema steht in nummerierten Dateien unter `src/main/resources/db/migration`. Eine Änderung
-ist immer eine neue Datei `V002__....sql`, hinten in `Migrator.FILES` eingetragen. Eingespielte Dateien nie ändern,
+ist immer eine neue Datei `V00n__....sql`, hinten in `Migrator.FILES` eingetragen. Eingespielte Dateien nie ändern,
 ihre Prüfsumme steht in `schema_version` und der Start bricht bei einer Abweichung ab.
+
+Einen CHECK-Constraint kann SQLite nicht ändern. Dann wird die Tabelle umgebaut wie in `V004__zurueckgezogen.sql`:
+neue Tabelle, Daten kopieren, alte löschen, umbenennen, Indizes neu anlegen. Der Migrator arbeitet auf einer eigenen
+Verbindung ohne `PRAGMA foreign_keys`, deshalb klappt das auch bei Tabellen, auf die andere verweisen. Der Test
+`V004 baut die Nieser-Tabelle um` prüft Daten, AUTOINCREMENT-Stand, Index und Fremdschlüssel.
 
 ## Projektaufbau
 
@@ -97,11 +102,11 @@ ihre Prüfsumme steht in `schema_version` und der Start bricht bei einer Abweich
 |-----------------------|---------------------------------------------------------------------------------|
 | `Main.kt`             | Start-Argumente, Erststart, Server                                              |
 | `App.kt`              | Verdrahtung, Gruppe, Modell `User`, Zähler, Live-Ereignisse                     |
-| `domain`              | Reine Spiellogik: feste Werte (`Regelwerk30`), Kalender, Punkte, Zeugen-Tabelle, Abstimmungen |
+| `domain`              | Reine Spiellogik: feste Werte (`Regelwerk30`), Kalender, Punkte, Zeugen-Tabelle, Abstimmungen, Dienstgrade |
 | `security`            | Argon2id, Tokens, Login-Bremse                                                  |
 | `db`                  | Verbindung, Migrator, Tabellen                                                  |
-| `service`             | Accounts, Orte, Nieser, Tagesabschluss, Regelwerk, Bilder                       |
-| `web`                 | Plugins und Sicherheit, Layout, die Routen jeder Seite                          |
+| `service`             | Accounts, Orte, Nieser, Tagesabschluss, Regelwerk, Bilder, Personal (Akten)     |
+| `web`                 | Plugins und Sicherheit, Layout, die Routen jeder Seite, Ausweis-SVG (`IdCard`)  |
 | `resources/static`    | `app.css`, `app.js`, Icons, Manifest, eingebundene Fremddateien                 |
 | `resources/regelwerk` | Regelwerk 3.0 als Markdown, beim Start in die Datenbank übernommen              |
 | `resources/licenses`  | Lizenztexte der Fremdkomponenten                                                |
@@ -125,6 +130,7 @@ Sitzung. Jede ändernde Anfrage braucht `Origin` und CSRF-Token.
 | GET       | `/heute`, `/heute/inhalt`                                                                       | Heute-Seite, nachladbarer Inhalt               |
 | POST      | `/nieser/{userId}`                                                                              | Nieser melden (`gewicht`, `art`)               |
 | POST      | `/nieser/{id}/rueckgaengig`, `/nieser/{id}/gesundheit`                                          | Rückgängig, bezeugen                           |
+| POST      | `/nieser/{id}/zurueckziehen`                                                                    | Eigene unbestätigte Selbstmeldung zurückziehen |
 | POST      | `/stempelkarte/einloesen`                                                                       | Volle Stempelkarte für heute einlösen          |
 | POST      | `/arbeitsort`                                                                                   | Arbeitsort umschalten                          |
 | GET       | `/ereignisse`                                                                                   | Server-Sent Events für die Live-Aktualisierung |
@@ -134,6 +140,9 @@ Sitzung. Jede ändernde Anfrage braucht `Origin` und CSRF-Token.
 | GET       | `/verwaltung`                                                                                   | Verwaltung (nur Amtsleitung)                   |
 | POST      | `/verwaltung/konto...`, `/verwaltung/standort...`, `/verwaltung/buero...`, `/verwaltung/gruppe` | Verwaltungsaktionen                            |
 | GET       | `/akten`, `/akten/offen`, `/akten/urteile`                                                      | Akten, nachladbare Teile                       |
+| GET       | `/bescheid/{id}`                                                                                | Bescheid zu einem entschiedenen Antrag         |
+| GET       | `/personal`, `/akte/{id}`, `/akte/{id}/druck`                                                   | Personalverzeichnis, Akte, Druckseite Ausweis  |
+| GET       | `/akte/{id}/ausweis-vorne.svg`, `/akte/{id}/ausweis-rueck.svg`                                  | Ausweis als SVG (`?download=1`), mit ETag      |
 | POST      | `/akten/antrag`, `/akten/{id}/stimme`                                                           | Antrag stellen (`art`), abstimmen (`ja`)       |
 | GET       | `/ruhmeshalle?jahr=`, `/amtsblatt`                                                              | Jahreswertung, Tagesausgaben                   |
 | GET       | `/urkunde/{jahr}`, `/urkunde/{jahr}.svg`                                                        | Urkunde, Jahresschild (`?download=1`)          |
@@ -149,7 +158,10 @@ Geprüft:
   Einstimmigkeit, Fristen, frühe Entscheidung), alle Antragsarten mit ihren Folgen, Regelanträge und Fassungen, neue
   Hauptfassung, Tagesabschluss mit 12-Uhr-Frist, Abzeichen, Nieser des Jahres (vorzeitig und am 31.12.), Amtsblatt,
   Ruhmeshalle, Passwörter, Start-Argumente, Migrator, Melden, Stempelkarte, Rückgängig, Bezeugen, Login-Bremse, Sitzungen,
-  Verwaltung, Bilder, Sicherheits-Header, Origin- und CSRF-Prüfung.
+  Verwaltung, Bilder, Sicherheits-Header, Origin- und CSRF-Prüfung, Zurückziehen, Dienstgrade und Dienstjahre,
+  Personalakte, Ausweis-SVG (gültiges XML, Escaping, CSP, ETag), maschinenlesbare Zone, Bescheide, Migration V004.
+- Das Update von 0.2.0: das Fat-JAR auf einer Kopie der Dev-Datenbank von 0.2.0 gestartet. Migration V004 läuft,
+  alle Zeilen bleiben gleich, `integrity_check` und `foreign_key_check` sind sauber, alle Seiten antworten.
 - Der ganze Ablauf im Browser mit vier Personen an zwei Standorten und im Home-Office, am Handy und am Desktop:
   Vereidigung, Melden, Bezeugen, Einspruch, Taschentuch, Regelantrag mit Schwur-Knopf, Urteile, Regelwerk 2.1,
   Ruhmeshalle, Amtsblatt, Urkunde mit PNG-Export.

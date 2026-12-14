@@ -23,8 +23,12 @@ Eine Kachel pro Mitstreiter, sortiert nach heutigen Punkten.
 - Tippen meldet einen Nieser dieser Person, auch den eigenen.
 - Lange drücken (600 ms) meldet einen Doppel- oder Mehrfachnieser (§3.4.1). Er zählt als ein Nieser und gibt einen Stempel, sobald
   er bezeugt ist. Jede Kachel zeigt den Stand der Stempelkarte, etwa „Karte 3/5“.
-- Nach dem Melden erscheint die Meldung mit Aktenzeichen. Zehn Sekunden lang kann die meldende Person ihn rückgängig
-  machen.
+- Nach dem Melden erscheint die Meldung mit dem Namen in großer Schrift und dem Aktenzeichen. 30 Sekunden lang kann
+  die meldende Person den Nieser rückgängig machen. So fällt ein Fehltipp sofort auf.
+- Wer sich selbst meldet, sieht oben „Ihr Nieser wartet auf einen Zeugen“ mit dem Knopf „Zurückziehen“. Solange
+  niemand „Gesundheit!“ gedrückt hat, lässt sich der Nieser bis Mitternacht zurückziehen. Er zählt dann nicht, bleibt
+  aber als „zurückgezogen“ im Protokoll stehen. Ist er bezeugt, geht eine Korrektur nur noch per Einspruch.
+- Jede Kachel zeigt unter dem Namen den Dienstgrad (siehe Personal und Akten).
 - Unter den Kacheln steht die eigene Stempelkarte. Ist eine Karte voll, erscheint „Karte einlösen“. Das gibt einen
   zusätzlichen Nieser für heute, ohne Faktor und ohne Taschentuch (§3.4.2). Es geht nur mit Arbeitsort und mit
   mindestens einem eigenen gültigen Nieser am selben Tag. Mehrere Karten an einem Tag sind erlaubt. Die Kachel zeigt
@@ -73,7 +77,10 @@ Heute.
 - Darunter folgen unter „Läuft noch“ die übrigen offenen Anträge als Zeilen. Ein Tipp klappt die Einzelheiten auf.
 - Neue Anträge stellt man über den Knopf „Antrag stellen“ neben der Überschrift. Ein Einspruch gegen einen Nieser
   steht im Protokoll beim jeweiligen Nieser.
-- Urteile stehen als kurze Zeilen mit Stempel. Aufgeklappt zeigen sie alle Stimmen.
+- Urteile stehen als kurze Zeilen mit Stempel. Aufgeklappt zeigen sie alle Stimmen und den Link „Bescheid ansehen“.
+- Der Bescheid ist das Urteil als Schriftstück: Aktenzeichen, Datum, Adressat, Tenor, Rechtsfolge, Gründe mit dem
+  Stimmergebnis und eine Rechtsbehelfsbelehrung. Er lässt sich wie die Urkunde drucken. Das Amtsblatt verlinkt ihn
+  ebenfalls.
 
 | Antrag | Wer stellt | Entscheidung | Folge |
 |---|---|---|---|
@@ -93,8 +100,8 @@ Heute.
 
 ## Amtsblatt, Ruhmeshalle, Nieser des Jahres
 
-Mit jedem Tagesabschluss erscheint eine Ausgabe des Amtsblatts: Schlagzeile, Nieser des Tages, Top 3, Urteile, neue
-Abzeichen, Neuzugänge und neue Fassungen.
+Mit jedem Tagesabschluss erscheint eine Ausgabe des Amtsblatts: Schlagzeile, Nieser des Tages, Top 3, Urteile mit
+Link zum Bescheid, neue Abzeichen, Beförderungen, Dienstjubiläen, Neuzugänge und neue Fassungen.
 
 Die Ruhmeshalle zeigt die Jahresrangliste (Tagessiege, dann Punkte), die Abzeichen, Kuriositäten wie die häufigste
 Nies-Stunde oder den Zeugen des Jahres und die Vorjahre.
@@ -110,10 +117,49 @@ nächsten Login neu: Regelwerk lesen, unterschreiben, Schwur-Knopf halten.
 
 Jedes kleine „§“ in der App springt zur zugehörigen Regel.
 
-## Dienstausweis
+## Dienstausweis und Gesundheits-Ausweis
 
-Über den Avatar oben rechts: Ausweis, Anzeigename, Avatar, Passwort, „Überall abmelden“ und Abmelden. Den Geburtstag
-ändert nur die Amtsleitung.
+Über den Avatar oben rechts: der eigene Gesundheits-Ausweis, Laufbahn, Personalien und Statistik, darunter Anzeigename,
+Avatar, Passwort, „Überall abmelden“ und Abmelden. Den Geburtstag ändert nur die Amtsleitung.
+
+Der Gesundheits-Ausweis sieht aus wie ein Personalausweis im Scheckkartenformat, ist aber sofort als Spaß zu erkennen
+(Ortsschild-Gelb, eigenes Dienstsiegel, „Kein amtliches Dokument“).
+
+- Vorderseite: Lichtbild (Foto oder Nase), Anzeigename, Ehrentitel der Amtsleitung, Dienstgrad, Vereidigungsdatum,
+  „Gültig bis: Nächste Hauptfassung“, Nasenform, Augenfarbe, Fassung, die echte Unterschrift aus der Vereidigung.
+- Rückseite: Arbeitsort, besondere Kennzeichen aus der Statistik, Auszeichnungen, Vermerke als Stempel und eine
+  maschinenlesbare Zone mit echten Prüfziffern.
+- „Drucken“ öffnet eine Seite mit beiden Seiten in Originalgröße (85,6 × 54 mm) für A4 quer. Im Druckdialog die
+  tatsächliche Größe wählen, ausschneiden, in der Mitte falten.
+- „Vorderseite als PNG“ und „Rückseite als PNG“ speichern die Seiten als Bild.
+- Wer eine neue Hauptfassung noch nicht unterschrieben hat, trägt den Stempel „ABGELAUFEN“. Gesperrte Accounts tragen
+  „RUHEND“.
+
+## Personal und Akten
+
+Das Personalverzeichnis liegt in der Ruhmeshalle (Knopf „Personalverzeichnis“) und auf dem eigenen Dienstausweis.
+Jeder Name in Ruhmeshalle, Amtsblatt, Protokoll, Bescheid und Unterschriftenliste führt zur Akte der Person.
+
+Die Akte zeigt den Gesundheits-Ausweis der Person mit Druck und PNG, die Laufbahn mit Fortschritt zum nächsten
+Dienstgrad, die Personalien und eine kleine Statistik: Tagessiege, Abzeichen, Doppelnieser, Bestätigungen als Zeuge,
+Lieblingsstunde, Einsprüche und zurückgezogene Nieser. Der Geburtstag steht nirgends.
+
+Der Dienstgrad richtet sich nach allen gültigen Niesern seit der Vereidigung und beginnt zum Jahreswechsel nicht neu:
+
+| Gültige Nieser | Dienstgrad |
+|---|---|
+| 0 | Niesanwärter |
+| 1 | Nieser auf Probe |
+| 10 | Niesassistent |
+| 25 | Niessekretär |
+| 50 | Oberniessekretär |
+| 100 | Niesinspektor |
+| 200 | Oberniesrat |
+| 400 | Regierungsniesdirektor |
+| 750 | Ministerialniesdirigent |
+
+Die Amtsleitung führt zusätzlich den Ehrentitel „Schnupfkanzler“. Beförderungen meldet das Amtsblatt am Tag danach,
+ebenso jedes volle Dienstjahr seit der Vereidigung. Ab dem ersten Jahr steht „n JAHRE IM DIENST“ auf dem Ausweis.
 
 ## Verwaltung (Amtsleitung)
 

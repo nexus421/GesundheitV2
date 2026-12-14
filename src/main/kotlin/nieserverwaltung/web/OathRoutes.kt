@@ -298,19 +298,15 @@ fun FlowContent.badgeCard(app: App, u: User, fresh: Boolean) {
         id = "amtsstube"
         if (fresh) div("stempel-gross") { stamp("VEREIDIGT", "animiert") }
         h1 { +"Dienstausweis" }
-        div("ausweis-karte") {
-            avatar(u, 112)
-            div("ausweis-daten") {
-                strong("name") { +u.name }
-                p { +"Ausweisnummer: "; strong { +(u.badge ?: "–") } }
-                u.swornAt?.let { p { +"Vereidigt am ${DATE_DE.format(Instant.ofEpochMilli(it).atZone(app.zone()))}" } }
-                p { +"Regelwerk Fassung ${app.rules.current().version}" }
-                if (u.careless) div("vermerk") { stamp("NIMMT ES NICHT SO GENAU") }
-            }
-            img(src = "/dienstsiegel.svg", alt = "Dienstsiegel", classes = "siegel") { width = "96"; height = "96" }
+        img(src = "/akte/${u.id}/ausweis-vorne.svg", classes = "ausweis-bild") {
+            alt = "Gesundheits-Ausweis ${u.badge ?: ""}: ${u.name}, vereidigt" +
+                (u.swornAt?.let { " am ${DATE_DE.format(Instant.ofEpochMilli(it).atZone(app.zone()))}" } ?: "")
+            width = IdCard.WIDTH.toString()
+            height = IdCard.HEIGHT.toString()
         }
+        if (u.careless) div("vermerk") { stamp("NIMMT ES NICHT SO GENAU") }
         if (fresh) {
-            p { +"Willkommen im Niesbetrieb. Gesundheit!" }
+            p { +"Willkommen im Niesbetrieb. Gesundheit! Ihren Ausweis können Sie jederzeit über das Profil drucken oder herunterladen." }
             a("/heute", classes = "knopf haupt") { +"Zum Dienst antreten" }
         }
     }

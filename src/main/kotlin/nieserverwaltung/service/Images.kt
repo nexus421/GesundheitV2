@@ -123,6 +123,9 @@ object Images {
     )
 
     /** Zehn gezeichnete Nasen-Avatare (SPEC 4), als SVG erzeugt. */
+    /** Hintergrundfarbe der gezeichneten Nase [n], damit das Lichtbild des Ausweises randlos gefüllt ist. */
+    fun noseBackground(n: Int): String = BG_COLORS[n - 1]
+
     fun noseSvg(n: Int): String {
         require(n in 1..NOSES)
         val skin = NOSE_COLORS[n - 1]

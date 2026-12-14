@@ -13,6 +13,7 @@ import nieserverwaltung.db.Users
 import nieserverwaltung.domain.Calendar
 import nieserverwaltung.domain.DayInput
 import nieserverwaltung.domain.DayScore
+import nieserverwaltung.domain.Ranks
 import nieserverwaltung.domain.StampCard
 import nieserverwaltung.domain.Scoring
 import nieserverwaltung.domain.SneezeFact
@@ -27,6 +28,7 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -64,6 +66,8 @@ data class Tile(
     val crown: Boolean,
     val excluded: Boolean,
     val pending: Int,
+    /** Dienstgrad nach allen gültigen Niesern (SPEC 5.11). */
+    val rank: String = "",
 )
 
 /** Unbestätigter Nieser. [place] ist der Arbeitsort beim Melden, nach ihm richtet sich die Zeugenfrage (SPEC 5.3). */
@@ -74,6 +78,8 @@ data class ProtocolEntry(
     val caseNo: String,
     val time: Instant,
     val sneezer: String,
+    /** Die niesende Person, für den Link auf ihre Akte. */
+    val sneezerUser: User?,
     val reporter: String,
     val witness: String?,
     val witnessKind: WitnessKind?,
@@ -94,8 +100,11 @@ data class TodayView(
 /** Nieser melden, rückgängig machen, bezeugen; Heute-Ansicht (SPEC 5.2, 5.3, 5.6). */
 class SneezeService(private val app: App) {
     companion object {
-        /** 10 Sekunden laut SPEC, plus etwas Luft für langsame Netze. */
-        val UNDO_WINDOW: Duration = Duration.ofSeconds(12)
+        /** Rückgängig-Frist laut SPEC 5.2, so lange steht auch der Knopf im Toast. */
+        val UNDO_SHOWN: Duration = Duration.ofSeconds(30)
+
+        /** Die Frist plus etwas Luft für langsame Netze. */
+        val UNDO_WINDOW: Duration = UNDO_SHOWN.plusSeconds(2)
     }
 
     private val db get() = app.db
@@ -165,6 +174,31 @@ class SneezeService(private val app: App) {
         app.events.todayChanged()
     }
 
+    /**
+     * Zieht eine eigene Selbstmeldung zurück, solange sie niemand bezeugt hat (SPEC 5.3). Der Nieser bleibt als
+     * „zurückgezogen“ im Protokoll und zählt nicht. Die Prüfung läuft in derselben Transaktion wie die Änderung,
+     * ein gleichzeitiges „Gesundheit!“ gewinnt also entweder ganz oder gar nicht.
+     */
+    fun withdraw(user: User, sneezeId: Int): String {
+        val today = app.today()
+        val nr = db.write {
+            val row = Sneezes.selectAll().where { Sneezes.id eq sneezeId }.singleOrNull() ?: throw UserError("Unbekannter Vorgang.")
+            if (row[Sneezes.userId] != user.id || row[Sneezes.reporterId] != user.id) {
+                throw UserError("Zurückziehen kann nur, wer sich selbst gemeldet hat.")
+            }
+            if (row[Sneezes.status] != SneezeStatus.ACTIVE.name) throw UserError("Dieser Nieser ist nicht mehr aktiv.")
+            if (row[Sneezes.witnessId] != null) throw UserError("Dieser Nieser ist schon bezeugt. Eine Korrektur geht nur noch per Einspruch.")
+            if (row[Sneezes.day] != today.toString()) throw UserError("Zurückziehen geht nur am selben Tag.")
+            val changed = Sneezes.update({ (Sneezes.id eq sneezeId) and (Sneezes.status eq SneezeStatus.ACTIVE.name) and Sneezes.witnessId.isNull() }) {
+                it[status] = SneezeStatus.WITHDRAWN.name
+            }
+            if (changed != 1) throw UserError("Dieser Nieser ist schon bezeugt. Eine Korrektur geht nur noch per Einspruch.")
+            caseNo(row[Sneezes.caseYear], row[Sneezes.caseSeq])
+        }
+        app.events.todayChanged()
+        return nr
+    }
+
     fun confirm(user: User, sneezeId: Int, kind: WitnessKind?): ConfirmOutcome {
         val today = app.today()
         val outcome = db.write {
@@ -184,13 +218,14 @@ class SneezeService(private val app: App) {
                 kind !in options -> throw UserError("Diese Aussage passt nicht zu den Arbeitsorten.")
                 else -> kind
             }
-            Sneezes.update({ Sneezes.id eq sneezeId }) {
+            val changed = Sneezes.update({ (Sneezes.id eq sneezeId) and (Sneezes.status eq SneezeStatus.ACTIVE.name) and Sneezes.witnessId.isNull() }) {
                 it[witnessId] = user.id
                 it[witnessOfficeId] = (witnessWp as? Workplace.Office)?.officeId
                 it[witnessHome] = witnessWp is Workplace.HomeOffice
                 it[witnessKind] = chosen.name
                 it[witnessedAt] = app.clock.millis()
             }
+            if (changed != 1) throw UserError("Dieser Nieser ist nicht mehr offen.")
             ConfirmOutcome.Done(sneezer, caseNo(row[Sneezes.caseYear], row[Sneezes.caseSeq]))
         }
         if (outcome is ConfirmOutcome.Done) app.events.todayChanged()
@@ -281,6 +316,7 @@ class SneezeService(private val app: App) {
                 Awards.selectAll().where { (Awards.kind eq "DAY") and (Awards.day eq cd.toString()) }.map { it[Awards.userId] }.toSet()
             } ?: emptySet()
             val rows = Sneezes.selectAll().where { Sneezes.day eq day.toString() }.orderBy(Sneezes.createdAt, SortOrder.DESC).toList()
+            val counts = app.personnel.validCounts()
             val tiles = players.map { u ->
                 val input = inputs.getValue(u.id)
                 Tile(
@@ -293,6 +329,7 @@ class SneezeService(private val app: App) {
                     crown = u.id in crowned,
                     excluded = input.excluded,
                     pending = rows.count { it[Sneezes.userId] == u.id && it[Sneezes.witnessId] == null && it[Sneezes.status] == "ACTIVE" },
+                    rank = Ranks.of(counts[u.id] ?: 0).title,
                 )
             }.sortedWith(compareByDescending<Tile> { it.score.points }.thenBy { it.user.name.lowercase() })
             val pending = rows.filter { it[Sneezes.witnessId] == null && it[Sneezes.status] == SneezeStatus.ACTIVE.name }
@@ -309,6 +346,7 @@ class SneezeService(private val app: App) {
                     caseNo = caseNo(it[Sneezes.caseYear], it[Sneezes.caseSeq]),
                     time = Instant.ofEpochMilli(it[Sneezes.createdAt]),
                     sneezer = byId[it[Sneezes.userId]]?.name ?: "?",
+                    sneezerUser = byId[it[Sneezes.userId]],
                     reporter = byId[it[Sneezes.reporterId]]?.name ?: "?",
                     witness = it[Sneezes.witnessId]?.let { w -> byId[w]?.name },
                     witnessKind = it[Sneezes.witnessKind]?.let(WitnessKind::valueOf),

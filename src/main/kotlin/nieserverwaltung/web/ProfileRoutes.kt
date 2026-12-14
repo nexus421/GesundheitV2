@@ -18,7 +18,18 @@ fun Route.profileRoutes(app: App) {
         val u = s.user
         call.html {
             page(app, "Dienstausweis", s, Tab.HEUTE) {
-                badgeCard(app, u, fresh = false)
+                pageTitle("Dienstausweis", "${u.badge} · ${u.name}")
+                val record = app.personnel.record(u.id)!!
+                div("spalten") {
+                    div("hauptspalte") { idCardSection(record, own = true) }
+                    div("seitenspalte") {
+                        recordFacts(record)
+                        div("aktionen") {
+                            a("/akte/${u.id}", classes = "knopf leise") { icon("ausweis"); +" Meine Akte" }
+                            a("/personal", classes = "knopf leise") { +"Personalverzeichnis" }
+                        }
+                    }
+                }
                 section("karte") {
                     h2 { +"Profil bearbeiten" }
                     form(action = "/ausweis/name", method = FormMethod.post) {

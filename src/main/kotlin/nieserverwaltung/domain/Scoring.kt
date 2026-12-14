@@ -1,6 +1,21 @@
 package nieserverwaltung.domain
 
-enum class SneezeStatus { ACTIVE, UNDONE, STRUCK, EXPIRED }
+/**
+ * Zustand eines Niesers. [WITHDRAWN]: eine Selbstmeldung, die vor der Bestätigung zurückgezogen wurde (SPEC 5.3).
+ * [UNDONE] stammt aus frühen Fassungen und kommt in neuen Daten nicht mehr vor (Rückgängig löscht).
+ */
+enum class SneezeStatus {
+    ACTIVE, UNDONE, STRUCK, EXPIRED, WITHDRAWN;
+
+    /** Beschriftung im Protokoll für nicht mehr aktive Nieser. */
+    val label: String get() = when (this) {
+        ACTIVE -> "gültig"
+        STRUCK -> "gestrichen"
+        EXPIRED -> "verfallen"
+        WITHDRAWN -> "zurückgezogen"
+        UNDONE -> "storniert"
+    }
+}
 
 /** [double]: als Doppelnieser markiert. Zählt einfach und gibt einen Stempel (§3.4.1). */
 data class SneezeFact(val double: Boolean, val status: SneezeStatus, val witnessed: Boolean)

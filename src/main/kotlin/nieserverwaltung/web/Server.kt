@@ -118,5 +118,6 @@ fun Application.module(app: App) {
         adminRoutes(app)
         aktenRoutes(app)
         hallRoutes(app)
+        personnelRoutes(app)
     }
 }

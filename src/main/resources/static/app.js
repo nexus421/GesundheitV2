@@ -73,8 +73,8 @@
     const img = new Image();
     img.onload = () => {
       const c = document.createElement('canvas');
-      c.width = img.naturalWidth || 1280;
-      c.height = img.naturalHeight || 832;
+      c.width = parseInt(b.dataset.breite, 10) || img.naturalWidth || 1280;
+      c.height = parseInt(b.dataset.hoehe, 10) || img.naturalHeight || 832;
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       c.toBlob((blob) => {
         if (!blob) { toast('PNG konnte nicht erzeugt werden.', true); return; }
